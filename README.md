@@ -2,7 +2,7 @@
 
 Bộ công cụ cho kỹ thuật viên máy tính trên Windows 10/11. **Tác giả: Huỳnh Vũ**
 
-Phiên bản hiện tại: **v2.2** (cập nhật 05/12/2026)
+Phiên bản hiện tại: **v2.3** (cập nhật 05/12/2026)
 
 ## Tính năng
 

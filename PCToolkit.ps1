@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 <#
-    PC TOOLKIT KỸ THUẬT  -  v2.2  (cập nhật 05/12/2026)
+    PC TOOLKIT KỸ THUẬT  -  v2.3  (cập nhật 05/12/2026)
     https://github.com/vuhuynhlytc-luotsong/WinToolkit
     Tác giả: Huỳnh Vũ
 
@@ -65,7 +65,7 @@ if (-not $DebugMode) { try { [void][PCTK.Native]::ShowWindow([PCTK.Native]::GetC
 #  CẤU HÌNH CHUNG
 # ============================================================
 $AppName    = 'PC Toolkit Kỹ Thuật'
-$AppVersion = '2.2'
+$AppVersion = '2.3'
 $AppDate    = '05/12/2026'
 $AppAuthor  = 'Huỳnh Vũ'
 $RepoOwner  = 'vuhuynhlytc-luotsong'
@@ -144,6 +144,7 @@ function Set-BtnKind($b, [string]$kind) {
 
 function New-Button($parent, [string]$text, $x, $y, $w, $h, [scriptblock]$onClick, [string]$Kind = 'normal') {
     $b = New-Object System.Windows.Forms.Button
+    $b.UseMnemonic = $false
     $b.Text = $text
     $b.FlatStyle = 'Flat'
     $b.Cursor = [System.Windows.Forms.Cursors]::Hand
@@ -156,6 +157,7 @@ function New-Button($parent, [string]$text, $x, $y, $w, $h, [scriptblock]$onClic
 
 function New-Label($parent, [string]$text, $x, $y, $w, $h, [switch]$Bold, [switch]$Muted, [System.Drawing.Font]$Font = $null) {
     $l = New-Object System.Windows.Forms.Label
+    $l.UseMnemonic = $false
     $l.Text = $text
     $l.TextAlign = 'MiddleLeft'
     $l.BackColor = [System.Drawing.Color]::Transparent
@@ -240,6 +242,7 @@ function Set-Badge($lbl, [string]$text, [string]$kind) {
 
 function New-Badge($parent, [string]$text, $x, $y, $w, [string]$kind = 'none') {
     $l = New-Object System.Windows.Forms.Label
+    $l.UseMnemonic = $false
     $l.TextAlign = 'MiddleCenter'
     $l.Font = New-Object System.Drawing.Font('Segoe UI', 7.5, [System.Drawing.FontStyle]::Bold)
     [void](Add-Ctl $parent $l $x $y $w 20)
@@ -596,6 +599,7 @@ function New-Page([string]$key, [string]$title, [int]$glyph, [string]$subtitle) 
     $ic.ForeColor = $UI.SideText; $ic.BackColor = [System.Drawing.Color]::Transparent; $ic.Cursor = [System.Windows.Forms.Cursors]::Hand
     [void](Add-Ctl $np $ic 8 0 28 40)
     $tx = New-Object System.Windows.Forms.Label
+    $tx.UseMnemonic = $false
     $tx.Text = $title; $tx.TextAlign = 'MiddleLeft'
     $tx.ForeColor = $UI.SideText; $tx.BackColor = [System.Drawing.Color]::Transparent; $tx.Cursor = [System.Windows.Forms.Cursors]::Hand
     [void](Add-Ctl $np $tx 42 0 160 40)
