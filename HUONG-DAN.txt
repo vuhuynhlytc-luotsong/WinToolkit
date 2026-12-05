@@ -1,0 +1,47 @@
+﻿PC TOOLKIT KỸ THUẬT v2.1 - cập nhật 05/12/2026
+Tác giả: Huỳnh Vũ
+
+CÁCH CHẠY
+  1. Tải từ https://github.com/vuhuynhlytc-luotsong/WinToolkit rồi giải nén cả thư mục.
+  2. Bấm đúp "Chay-PCToolkit.bat", rồi bấm "Yes" khi Windows hỏi quyền Administrator.
+  3. Nếu không thấy cửa sổ nào hiện lên, chạy "Chay-Che-Do-Kiem-Loi.bat" để xem lỗi.
+  Yêu cầu: Windows 10/11 (PowerShell 5.1 có sẵn). Không cần cài thêm gì.
+
+CÁC MỤC (menu bên trái)
+  1. Kiểm tra máy  : 4 ô tóm tắt CPU / RAM / Ổ cứng / Pin, thông tin chi tiết, bản quyền Windows/Office,
+                     TPM/Secure Boot, diệt virus. Điền thông tin khách rồi IN PHIẾU KỸ THUẬT A4 (1 trang).
+  2. Test thiết bị : bàn phím, chuột, màn hình, loa trái/phải, micro, webcam, USB, Wifi, pin.
+  3. Driver        : thiết bị lỗi/thiếu driver, tìm và cài driver qua Windows Update, sao lưu driver.
+  4. Gỡ app rác    : gỡ app Store cài sẵn (danh sách đã biết), chặn Windows tự cài lại, gỡ phần mềm Win32.
+  5. Mạng & IP     : đổi IP tĩnh/DHCP (tự kiểm tra lại sau khi đổi), DNS nhanh, HOÀN TÁC, quét LAN,
+                     xem mật khẩu Wifi, sửa nhanh mạng.
+  6. Máy in        : sửa lỗi 0x0000011b, 0x00000709, 0x00000bcb, bật chia sẻ, thêm máy in qua
+                     Local Port (khuyên dùng) hoặc IP, xóa lệnh in kẹt, hoàn tác.
+  7. Tường lửa     : bật/tắt theo loại mạng, cho phép nhanh chia sẻ/RDP/Ping, mở cổng, chặn phần mềm.
+  8. An toàn       : thông tin tác giả, so sánh SHA-256, kiểm SHA-256 file bất kỳ.
+
+CẬP NHẬT
+  - Bấm "Kiểm tra cập nhật" để tải bản mới từ GitHub (kiểm SHA-256, tự sao lưu bản cũ).
+
+THAY ĐỔI SO VỚI BẢN 1
+  - Giao diện mới: menu trái, ô tóm tắt, thẻ (card), nhật ký và thanh trạng thái.
+  - Mở tool không còn bị đơ (máy in, tường lửa đọc chạy nền).
+  - Hiển thị nét trên màn hình tỷ lệ 125% / 150%.
+  - Đặt IP tĩnh: tự kiểm tra lại, có cách dự phòng, thất bại thì hỏi khôi phục cấu hình cũ.
+  - Mật khẩu Wifi đọc được trên Windows tiếng Việt.
+  - Ô dải IP quét LAN không bị ghi đè khi đã tự sửa.
+  - Remote Desktop: tắt thì trả registry như cũ.
+  - Phiếu A4 gọn 1 trang, có tên tác giả và ngày cập nhật.
+  - Trạng thái các nút sửa lỗi máy in đọc trực tiếp từ registry ("Đã áp dụng" / "Chưa").
+
+KIỂM CHỨNG AN TOÀN
+  - Tool là file chữ, mở PCToolkit.ps1 bằng Notepad để đọc toàn bộ mã nguồn.
+  - Chỉ kết nối Internet khi bấm "Kiểm tra cập nhật" hoặc "Tìm driver". Không gửi dữ liệu, không chạy ngầm.
+  - Sao lưu: C:\ProgramData\PCToolkit\Backup  ·  Nhật ký: ...\Logs  ·  Phiếu: ...\Reports
+
+  Mã SHA-256 của PCToolkit.ps1:
+    3ADDD7F1F18B007D92D1A18E8C50D51A8042A9A32EE481637D238EF0C0BDB328
+
+  Tự kiểm tra:  Get-FileHash .\PCToolkit.ps1 -Algorithm SHA256
+  hoặc CMD:     certutil -hashfile PCToolkit.ps1 SHA256
+  Mã KHÔNG trùng = file đã bị sửa, đừng dùng.
