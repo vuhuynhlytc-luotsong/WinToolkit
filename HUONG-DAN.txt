@@ -1,4 +1,4 @@
-﻿PC TOOLKIT KỸ THUẬT v2.1 - cập nhật 05/12/2026
+﻿PC TOOLKIT KỸ THUẬT v2.2 - cập nhật 05/12/2026
 Tác giả: Huỳnh Vũ
 
 CÁCH CHẠY
@@ -40,7 +40,7 @@ KIỂM CHỨNG AN TOÀN
   - Sao lưu: C:\ProgramData\PCToolkit\Backup  ·  Nhật ký: ...\Logs  ·  Phiếu: ...\Reports
 
   Mã SHA-256 của PCToolkit.ps1:
-    3ADDD7F1F18B007D92D1A18E8C50D51A8042A9A32EE481637D238EF0C0BDB328
+    2E75368F95FB0AAB55205E5F49C08410D9CAC782186C0E7FBA5DC1B09638ADE0
 
   Tự kiểm tra:  Get-FileHash .\PCToolkit.ps1 -Algorithm SHA256
   hoặc CMD:     certutil -hashfile PCToolkit.ps1 SHA256

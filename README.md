@@ -2,7 +2,7 @@
 
 Bộ công cụ cho kỹ thuật viên máy tính trên Windows 10/11. **Tác giả: Huỳnh Vũ**
 
-Phiên bản hiện tại: **v2.1** (cập nhật 05/12/2026)
+Phiên bản hiện tại: **v2.2** (cập nhật 05/12/2026)
 
 ## Tính năng
 
@@ -34,9 +34,18 @@ Trong tool bấm **Kiểm tra cập nhật** (góc trên bên phải, hoặc m�
 
 ## Phát hành bản mới (cho tác giả)
 
-1. Sửa `PCToolkit.ps1`, tăng `$AppVersion` (ví dụ `2.2`) và `$AppDate`.
-2. Chạy `powershell -ExecutionPolicy Bypass -File .\tools\Tao-Version-Json.ps1`, nhập ghi chú thay đổi.
-3. Tải lên GitHub 3 file: `PCToolkit.ps1`, `version.json`, `SHA256.txt` (Add file → Upload files → Commit changes).
+**Cách nhanh (tự đẩy lên GitHub):**
+
+1. Sửa `PCToolkit.ps1` trong thư mục repo trên máy.
+2. Bấm đúp `tools\Phat-Hanh-GitHub.bat` (hoặc chạy `.\tools\Phat-Hanh-GitHub.ps1` trong PowerShell).
+3. Nhập số phiên bản (Enter để dùng số gợi ý) và ghi chú thay đổi, bấm `y`.
+
+Script tự đổi số phiên bản + ngày, tính SHA-256, ghi `version.json`, `SHA256.txt`, rồi `git commit` + `git push`.
+Lần đầu cần cài Git và đăng nhập GitHub (cửa sổ đăng nhập tự hiện).
+
+Chạy không cần hỏi: `.\tools\Phat-Hanh-GitHub.ps1 -Version 2.3 -Notes "Sửa lỗi A","Thêm B" -Yes`
+
+**Cách tay:** chạy `tools\Tao-Version-Json.ps1`, rồi tải `PCToolkit.ps1`, `version.json`, `SHA256.txt` lên GitHub.
 
 GitHub lưu đệm khoảng 5 phút, nên các máy sẽ thấy bản mới sau vài phút.
 

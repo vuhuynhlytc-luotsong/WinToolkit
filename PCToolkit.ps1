@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 <#
-    PC TOOLKIT KỸ THUẬT  -  v2.1  (cập nhật 05/12/2026)
+    PC TOOLKIT KỸ THUẬT  -  v2.2  (cập nhật 05/12/2026)
     https://github.com/vuhuynhlytc-luotsong/WinToolkit
     Tác giả: Huỳnh Vũ
 
@@ -65,7 +65,7 @@ if (-not $DebugMode) { try { [void][PCTK.Native]::ShowWindow([PCTK.Native]::GetC
 #  CẤU HÌNH CHUNG
 # ============================================================
 $AppName    = 'PC Toolkit Kỹ Thuật'
-$AppVersion = '2.1'
+$AppVersion = '2.2'
 $AppDate    = '05/12/2026'
 $AppAuthor  = 'Huỳnh Vũ'
 $RepoOwner  = 'vuhuynhlytc-luotsong'
@@ -99,7 +99,7 @@ $script:FwBackedUp = $false
 #  MÀU SẮC (theo bản thiết kế v2)
 # ============================================================
 function Hex([string]$h) { return [System.Drawing.ColorTranslator]::FromHtml($h) }
-$C = @{
+$UI = @{
     Bg = Hex '#F1F5F9'; Card = [System.Drawing.Color]::White; Border = Hex '#E2E8F0'; Input = Hex '#CBD5E1'
     Text = Hex '#0F172A'; Muted = Hex '#475569'; Soft = Hex '#F8FAFC'
     Side = Hex '#0F172A'; SideHover = Hex '#1E293B'; SideText = Hex '#CBD5E1'; SideMuted = Hex '#94A3B8'
@@ -118,7 +118,7 @@ $FontSmall = New-Object System.Drawing.Font('Segoe UI', 8.5)
 $FontH1    = New-Object System.Drawing.Font('Segoe UI', 15, [System.Drawing.FontStyle]::Bold)
 $FontMono  = New-Object System.Drawing.Font('Consolas', 9)
 $FontIcon  = New-Object System.Drawing.Font('Segoe MDL2 Assets', 11)
-$script:BorderPen = New-Object System.Drawing.Pen($C.Border, 1)
+$script:BorderPen = New-Object System.Drawing.Pen($UI.Border, 1)
 
 # ============================================================
 #  HÀM TIỆN ÍCH GIAO DIỆN
@@ -135,10 +135,10 @@ function Add-Ctl($parent, $ctl, $x, $y, $w, $h) {
 function Set-BtnKind($b, [string]$kind) {
     $b.FlatAppearance.BorderSize = 1
     switch ($kind) {
-        'primary' { $b.BackColor = $C.Accent; $b.ForeColor = [System.Drawing.Color]::White; $b.FlatAppearance.BorderColor = $C.Accent; $b.Font = $FontBold }
-        'danger'  { $b.BackColor = $C.Red;    $b.ForeColor = [System.Drawing.Color]::White; $b.FlatAppearance.BorderColor = $C.Red;    $b.Font = $FontBold }
-        'success' { $b.BackColor = $C.Green;  $b.ForeColor = [System.Drawing.Color]::White; $b.FlatAppearance.BorderColor = $C.Green;  $b.Font = $FontBold }
-        default   { $b.BackColor = [System.Drawing.Color]::White; $b.ForeColor = $C.Text; $b.FlatAppearance.BorderColor = $C.Input; $b.Font = $FontUI }
+        'primary' { $b.BackColor = $UI.Accent; $b.ForeColor = [System.Drawing.Color]::White; $b.FlatAppearance.BorderColor = $UI.Accent; $b.Font = $FontBold }
+        'danger'  { $b.BackColor = $UI.Red;    $b.ForeColor = [System.Drawing.Color]::White; $b.FlatAppearance.BorderColor = $UI.Red;    $b.Font = $FontBold }
+        'success' { $b.BackColor = $UI.Green;  $b.ForeColor = [System.Drawing.Color]::White; $b.FlatAppearance.BorderColor = $UI.Green;  $b.Font = $FontBold }
+        default   { $b.BackColor = [System.Drawing.Color]::White; $b.ForeColor = $UI.Text; $b.FlatAppearance.BorderColor = $UI.Input; $b.Font = $FontUI }
     }
 }
 
@@ -159,9 +159,9 @@ function New-Label($parent, [string]$text, $x, $y, $w, $h, [switch]$Bold, [switc
     $l.Text = $text
     $l.TextAlign = 'MiddleLeft'
     $l.BackColor = [System.Drawing.Color]::Transparent
-    $l.ForeColor = $C.Text
+    $l.ForeColor = $UI.Text
     if ($Bold) { $l.Font = $FontBold }
-    if ($Muted) { $l.ForeColor = $C.Muted }
+    if ($Muted) { $l.ForeColor = $UI.Muted }
     if ($Font) { $l.Font = $Font }
     [void](Add-Ctl $parent $l $x $y $w $h)
     return $l
@@ -172,7 +172,7 @@ function New-TextBox($parent, $x, $y, $w, $h, [string]$text = '', [switch]$Multi
     $t.Text = $text
     $t.BorderStyle = 'FixedSingle'
     if ($Multi) { $t.Multiline = $true; $t.ScrollBars = 'Vertical' }
-    if ($ReadOnly) { $t.ReadOnly = $true; $t.BackColor = $C.Soft }
+    if ($ReadOnly) { $t.ReadOnly = $true; $t.BackColor = $UI.Soft }
     [void](Add-Ctl $parent $t $x $y $w $h)
     return $t
 }
@@ -189,7 +189,7 @@ function New-Combo($parent, $x, $y, $w, [string[]]$items, [switch]$Editable) {
 
 function New-Card($parent, $x, $y, $w, $h, [string]$title = '') {
     $p = New-Object System.Windows.Forms.Panel
-    $p.BackColor = $C.Card
+    $p.BackColor = $UI.Card
     $p.Add_Paint({ param($s, $e)
         $r = $s.ClientRectangle; $r.Width -= 1; $r.Height -= 1
         $e.Graphics.DrawRectangle($script:BorderPen, $r)
@@ -200,7 +200,7 @@ function New-Card($parent, $x, $y, $w, $h, [string]$title = '') {
         $tl.AutoSize = $true
         $tl.Top = (S 12)
         $line = New-Object System.Windows.Forms.Panel
-        $line.BackColor = $C.Border
+        $line.BackColor = $UI.Border
         [void](Add-Ctl $p $line 1 39 ($w - 2) 1)
     }
     return $p
@@ -260,8 +260,8 @@ function New-Toggle($parent, $x, $y, [scriptblock]$onClick) {
     return $b
 }
 function Set-Toggle($b, [bool]$on) {
-    if ($on) { $b.Text = 'BẬT'; $b.BackColor = $C.Green; $b.ForeColor = [System.Drawing.Color]::White }
-    else { $b.Text = 'TẮT'; $b.BackColor = Hex '#CBD5E1'; $b.ForeColor = $C.Text }
+    if ($on) { $b.Text = 'BẬT'; $b.BackColor = $UI.Green; $b.ForeColor = [System.Drawing.Color]::White }
+    else { $b.Text = 'TẮT'; $b.BackColor = Hex '#CBD5E1'; $b.ForeColor = $UI.Text }
 }
 
 function New-FlatBtn($parent, [string]$text, $x, $y, $w, $h, [scriptblock]$onClick) {
@@ -432,13 +432,13 @@ function Save-Settings { $script:Settings | ConvertTo-Json | Set-Content -Path $
 #  CỬA SỔ CHÍNH: thanh tiêu đề - menu trái - nội dung - nhật ký - thanh trạng thái
 # ============================================================
 $form = New-Object System.Windows.Forms.Form
-$form.Text = "$AppName  v$AppVersion  -  Tác giả: $AppAuthor"
+$form.Text = "$AppName  v$AppVersion"
 $form.Font = $FontUI
 $form.AutoScaleMode = 'None'
 $form.ClientSize = New-Object System.Drawing.Size((S 1260), (S 820))
 $form.MinimumSize = New-Object System.Drawing.Size((S 900), (S 600))
 $form.StartPosition = 'CenterScreen'
-$form.BackColor = $C.Bg
+$form.BackColor = $UI.Bg
 try { $form.Icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Join-Path $env:SystemRoot 'System32\msinfo32.exe')) } catch {}
 $__wa = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
 if ($form.Width -gt $__wa.Width -or $form.Height -gt $__wa.Height) { $form.WindowState = 'Maximized' }
@@ -451,25 +451,25 @@ $form.Controls.Add($mainArea)
 $sidebar = New-Object System.Windows.Forms.Panel
 $sidebar.Dock = 'Left'
 $sidebar.Width = (S 228)
-$sidebar.BackColor = $C.Side
+$sidebar.BackColor = $UI.Side
 $form.Controls.Add($sidebar)
 
 $statusBar = New-Object System.Windows.Forms.Panel
 $statusBar.Dock = 'Bottom'
 $statusBar.Height = (S 30)
-$statusBar.BackColor = $C.Card
+$statusBar.BackColor = $UI.Card
 $form.Controls.Add($statusBar)
 
 $header = New-Object System.Windows.Forms.Panel
 $header.Dock = 'Top'
 $header.Height = (S 58)
-$header.BackColor = $C.Card
+$header.BackColor = $UI.Card
 $form.Controls.Add($header)
 $form.PerformLayout()
 
 # --- Thanh tiêu đề ---
 $logo = New-Object System.Windows.Forms.Label
-$logo.BackColor = $C.Accent
+$logo.BackColor = $UI.Accent
 $logo.ForeColor = [System.Drawing.Color]::White
 $logo.Font = New-Object System.Drawing.Font('Segoe MDL2 Assets', 14)
 $logo.Text = [string][char]0xE7F8
@@ -497,7 +497,7 @@ $machineLbl = New-Object System.Windows.Forms.Label
 $machineLbl.AutoSize = $false
 $machineLbl.Size = New-Object System.Drawing.Size((S 330), (S 30))
 $machineLbl.TextAlign = 'MiddleRight'
-$machineLbl.ForeColor = $C.Text
+$machineLbl.ForeColor = $UI.Text
 $machineLbl.Text = $env:COMPUTERNAME
 $btnUpdTop = New-Object System.Windows.Forms.Button
 $btnUpdTop.Text = 'Kiểm tra cập nhật'
@@ -510,14 +510,14 @@ $btnUpdTop.Add_Click({ Invoke-UpdateCheck })
 [void]$hdrRight.Controls.Add($btnUpdTop)
 [void]$hdrRight.Controls.Add($machineLbl)
 $hdrLine = New-Object System.Windows.Forms.Panel
-$hdrLine.BackColor = $C.Border
+$hdrLine.BackColor = $UI.Border
 $hdrLine.Dock = 'Bottom'
 $hdrLine.Height = 1
 $header.Controls.Add($hdrLine)
 
 # --- Thanh trạng thái ---
 $stLine = New-Object System.Windows.Forms.Panel
-$stLine.BackColor = $C.Border
+$stLine.BackColor = $UI.Border
 $stLine.Dock = 'Top'
 $stLine.Height = 1
 $statusBar.Controls.Add($stLine)
@@ -537,26 +537,26 @@ $stRight.Left = $statusBar.Width - $stRight.Width - (S 14)
 # --- Vùng nội dung + nhật ký ---
 $contentHost = New-Object System.Windows.Forms.Panel
 $contentHost.Dock = 'Fill'
-$contentHost.BackColor = $C.Bg
+$contentHost.BackColor = $UI.Bg
 $mainArea.Controls.Add($contentHost)
 $logHost = New-Object System.Windows.Forms.Panel
 $logHost.Dock = 'Bottom'
 $logHost.Height = (S 104)
-$logHost.BackColor = $C.Log
+$logHost.BackColor = $UI.Log
 $logHost.Padding = New-Object System.Windows.Forms.Padding((S 14), (S 6), (S 6), (S 4))
 $mainArea.Controls.Add($logHost)
 $script:LogBox = New-Object System.Windows.Forms.RichTextBox
 $script:LogBox.Dock = 'Fill'
 $script:LogBox.ReadOnly = $true
 $script:LogBox.BorderStyle = 'None'
-$script:LogBox.BackColor = $C.Log
+$script:LogBox.BackColor = $UI.Log
 $script:LogBox.ForeColor = Hex '#CBD5E1'
 $script:LogBox.Font = $FontMono
 $logHost.Controls.Add($script:LogBox)
 
 # --- Menu trái ---
 $navTitle = New-Label $sidebar 'CÔNG CỤ' 22 12 180 22 -Font (New-Object System.Drawing.Font('Segoe UI', 8, [System.Drawing.FontStyle]::Bold))
-$navTitle.ForeColor = $C.SideMuted
+$navTitle.ForeColor = $UI.SideMuted
 $script:Pages = [ordered]@{}
 $script:Nav = @{}
 $script:CurrentPage = ''
@@ -566,8 +566,8 @@ function Select-Page([string]$key) {
         $isMe = ($k -eq $key)
         $script:Pages[$k].Visible = $isMe
         $n = $script:Nav[$k]
-        if ($isMe) { $n.Panel.BackColor = $C.Accent; $n.Text.ForeColor = [System.Drawing.Color]::White; $n.Icon.ForeColor = [System.Drawing.Color]::White; $n.Text.Font = $FontBold }
-        else { $n.Panel.BackColor = $C.Side; $n.Text.ForeColor = $C.SideText; $n.Icon.ForeColor = $C.SideText; $n.Text.Font = $FontUI }
+        if ($isMe) { $n.Panel.BackColor = $UI.Accent; $n.Text.ForeColor = [System.Drawing.Color]::White; $n.Icon.ForeColor = [System.Drawing.Color]::White; $n.Text.Font = $FontBold }
+        else { $n.Panel.BackColor = $UI.Side; $n.Text.ForeColor = $UI.SideText; $n.Icon.ForeColor = $UI.SideText; $n.Text.Font = $FontUI }
     }
     $script:CurrentPage = $key
     $script:Pages[$key].Focus() | Out-Null
@@ -578,7 +578,7 @@ function New-Page([string]$key, [string]$title, [int]$glyph, [string]$subtitle) 
     $pg = New-Object System.Windows.Forms.Panel
     $pg.Dock = 'Fill'
     $pg.AutoScroll = $true
-    $pg.BackColor = $C.Bg
+    $pg.BackColor = $UI.Bg
     $pg.Visible = $false
     $contentHost.Controls.Add($pg)
     $script:Pages[$key] = $pg
@@ -588,25 +588,25 @@ function New-Page([string]$key, [string]$title, [int]$glyph, [string]$subtitle) 
     $h2.AutoSize = $true
 
     $np = New-Object System.Windows.Forms.Panel
-    $np.BackColor = $C.Side
+    $np.BackColor = $UI.Side
     $np.Cursor = [System.Windows.Forms.Cursors]::Hand
     [void](Add-Ctl $sidebar $np 10 $script:navY 208 40)
     $ic = New-Object System.Windows.Forms.Label
     $ic.Font = $FontIcon; $ic.Text = [string][char]$glyph; $ic.TextAlign = 'MiddleCenter'
-    $ic.ForeColor = $C.SideText; $ic.BackColor = [System.Drawing.Color]::Transparent; $ic.Cursor = [System.Windows.Forms.Cursors]::Hand
+    $ic.ForeColor = $UI.SideText; $ic.BackColor = [System.Drawing.Color]::Transparent; $ic.Cursor = [System.Windows.Forms.Cursors]::Hand
     [void](Add-Ctl $np $ic 8 0 28 40)
     $tx = New-Object System.Windows.Forms.Label
     $tx.Text = $title; $tx.TextAlign = 'MiddleLeft'
-    $tx.ForeColor = $C.SideText; $tx.BackColor = [System.Drawing.Color]::Transparent; $tx.Cursor = [System.Windows.Forms.Cursors]::Hand
+    $tx.ForeColor = $UI.SideText; $tx.BackColor = [System.Drawing.Color]::Transparent; $tx.Cursor = [System.Windows.Forms.Cursors]::Hand
     [void](Add-Ctl $np $tx 42 0 160 40)
     foreach ($c in @($np, $ic, $tx)) {
         $c.Tag = $key
         $c.Add_Click({ Select-Page ([string]$this.Tag) })
-        $c.Add_MouseEnter({ $n = $script:Nav[[string]$this.Tag]; if ($script:CurrentPage -ne [string]$this.Tag) { $n.Panel.BackColor = $C.SideHover } })
+        $c.Add_MouseEnter({ $n = $script:Nav[[string]$this.Tag]; if ($script:CurrentPage -ne [string]$this.Tag) { $n.Panel.BackColor = $UI.SideHover } })
         $c.Add_MouseLeave({
             $n = $script:Nav[[string]$this.Tag]
             $pt = $n.Panel.PointToClient([System.Windows.Forms.Cursor]::Position)
-            if (-not $n.Panel.ClientRectangle.Contains($pt) -and $script:CurrentPage -ne [string]$this.Tag) { $n.Panel.BackColor = $C.Side }
+            if (-not $n.Panel.ClientRectangle.Contains($pt) -and $script:CurrentPage -ne [string]$this.Tag) { $n.Panel.BackColor = $UI.Side }
         })
     }
     $script:Nav[$key] = [pscustomobject]@{ Panel = $np; Icon = $ic; Text = $tx }
@@ -630,13 +630,13 @@ function New-HeaderButtons($page, [object[]]$defs) {
 
 # Khung "Phát triển bởi" ở chân menu
 $credit = New-Object System.Windows.Forms.Panel
-$credit.BackColor = $C.SideHover
+$credit.BackColor = $UI.SideHover
 $credit.Anchor = 'Bottom,Left'
 [void](Add-Ctl $sidebar $credit 10 0 208 84)
 $credit.Top = $sidebar.Height - $credit.Height - (S 12)
-$cl1 = New-Label $credit 'Phát triển bởi' 12 8 180 18 -Font $FontSmall; $cl1.ForeColor = $C.SideMuted
+$cl1 = New-Label $credit 'Phát triển bởi' 12 8 180 18 -Font $FontSmall; $cl1.ForeColor = $UI.SideMuted
 $cl2 = New-Label $credit $AppAuthor 12 26 180 24 -Font (New-Object System.Drawing.Font('Segoe UI', 11, [System.Drawing.FontStyle]::Bold)); $cl2.ForeColor = [System.Drawing.Color]::White
-$cl3 = New-Label $credit ('Phiên bản {0} · cập nhật {1}' -f $AppVersion, $AppDate) 12 52 190 22 -Font $FontSmall; $cl3.ForeColor = $C.SideMuted
+$cl3 = New-Label $credit ('Phiên bản {0} · cập nhật {1}' -f $AppVersion, $AppDate) 12 52 190 22 -Font $FontSmall; $cl3.ForeColor = $UI.SideMuted
 
 $CollectInfo = {
     $rows = New-Object System.Collections.ArrayList
@@ -683,8 +683,12 @@ $CollectInfo = {
 
     # ---------- CPU ----------
     try {
-        foreach ($c in @(Get-CimInstance Win32_Processor)) {
-            Add-R 'CPU' 'Tên CPU' ($c.Name.Trim())
+        $cpus = @(Get-CimInstance Win32_Processor)
+        $ci = 0
+        foreach ($c in $cpus) {
+            $ci++
+            $lbl = 'Tên CPU'; if ($cpus.Count -gt 1) { $lbl = 'CPU {0} / {1}' -f $ci, $cpus.Count }
+            Add-R 'CPU' $lbl ($c.Name.Trim())
             Add-R 'CPU' 'Nhân / Luồng' ('{0} nhân / {1} luồng - xung gốc {2:N2} GHz' -f $c.NumberOfCores, $c.NumberOfLogicalProcessors, ($c.MaxClockSpeed / 1000))
             Add-R 'CPU' 'Tải hiện tại' ('{0}%' -f $c.LoadPercentage)
         }
@@ -852,11 +856,15 @@ $CollectInfo = {
         [void]$rows.Add([pscustomobject]@{ Group = '_kpi'; Name = $key; Value = ''; Main = $main; Sub = $sub; Badge = $badge; Kind = $kind; Pct = $pct })
     }
     try {
-        $c = @(Get-CimInstance Win32_Processor)[0]
+        $cpus = @(Get-CimInstance Win32_Processor)
+        $c = $cpus[0]
         $nm = (([string]$c.Name) -replace '\(R\)|\(TM\)|CPU|@.*$|\d+(th|nd|rd|st) Gen ', '' -replace '\s+', ' ').Trim()
-        $load = [double]$c.LoadPercentage
+        if ($cpus.Count -gt 1) { $nm = '{0} x {1}' -f $cpus.Count, $nm }
+        $load = [double](($cpus | Measure-Object -Property LoadPercentage -Average).Average)
+        $cores = ($cpus | Measure-Object -Property NumberOfCores -Sum).Sum
+        $threads = ($cpus | Measure-Object -Property NumberOfLogicalProcessors -Sum).Sum
         $k = 'ok'; $bd = 'TỐT'; if ($load -ge 85) { $k = 'warn'; $bd = 'TẢI CAO' }
-        $sub = '{0} nhân / {1} luồng · {2:N1} GHz · tải {3}%' -f $c.NumberOfCores, $c.NumberOfLogicalProcessors, ($c.MaxClockSpeed / 1000), $load
+        $sub = '{0} nhân / {1} luồng · {2:N1} GHz · tải {3:N0}%' -f $cores, $threads, ($c.MaxClockSpeed / 1000), $load
         Add-K 'CPU' $nm $sub $bd $k $load
     } catch { Add-K 'CPU' 'Không đọc được' '' '—' 'none' 0 }
     try {
@@ -1216,7 +1224,7 @@ $script:Kpi = @{}
 $kx = 20
 foreach ($kd in @(@('CPU', 'CPU'), @('RAM', 'RAM'), @('DISK', 'Ổ cứng'), @('BAT', 'Pin'))) {
     $t = New-Card $pgCheck $kx 76 239 96
-    $tl = New-Label $t $kd[1] 14 8 120 20 -Bold; $tl.ForeColor = $C.Muted
+    $tl = New-Label $t $kd[1] 14 8 120 20 -Bold; $tl.ForeColor = $UI.Muted
     $bdg = New-Badge $t '...' 145 10 80 'none'
     $mn = New-Label $t 'Đang đọc...' 14 30 211 24 -Font (New-Object System.Drawing.Font('Segoe UI', 10.5, [System.Drawing.FontStyle]::Bold))
     $mn.AutoEllipsis = $true
@@ -1224,7 +1232,7 @@ foreach ($kd in @(@('CPU', 'CPU'), @('RAM', 'RAM'), @('DISK', 'Ổ cứng'), @('
     $sb.AutoEllipsis = $true
     $barBg = New-Object System.Windows.Forms.Panel; $barBg.BackColor = Hex '#EEF2F6'
     [void](Add-Ctl $t $barBg 14 78 211 6)
-    $bar = New-Object System.Windows.Forms.Panel; $bar.BackColor = $C.Green
+    $bar = New-Object System.Windows.Forms.Panel; $bar.BackColor = $UI.Green
     [void](Add-Ctl $barBg $bar 0 0 0 6)
     $script:Kpi[$kd[0]] = [pscustomobject]@{ Badge = $bdg; Main = $mn; Sub = $sb; BarBg = $barBg; Bar = $bar }
     $kx += 251
@@ -1236,9 +1244,9 @@ function Set-Kpi($k) {
     $t.Sub.Text = $k.Sub
     $pct = [Math]::Max(0, [Math]::Min(100, [double]$k.Pct))
     $t.Bar.Width = [int]($t.BarBg.Width * $pct / 100)
-    $col = $C.Green
-    if ($k.Kind -eq 'warn') { $col = $C.Amber } elseif ($k.Kind -eq 'bad') { $col = $C.Red } elseif ($k.Kind -eq 'none') { $col = Hex '#94A3B8' }
-    if ($k.Name -eq 'DISK' -and $k.Kind -eq 'ok') { $col = $C.Accent }
+    $col = $UI.Green
+    if ($k.Kind -eq 'warn') { $col = $UI.Amber } elseif ($k.Kind -eq 'bad') { $col = $UI.Red } elseif ($k.Kind -eq 'none') { $col = Hex '#94A3B8' }
+    if ($k.Name -eq 'DISK' -and $k.Kind -eq 'ok') { $col = $UI.Accent }
     $t.Bar.BackColor = $col
     $tip = New-Object System.Windows.Forms.ToolTip
     $tip.SetToolTip($t.Main, $k.Main); $tip.SetToolTip($t.Sub, $k.Sub)
@@ -1264,7 +1272,7 @@ function Start-InfoScan {
                 [void]$lvInfo.Groups.Add($grp); $groups[$row.Group] = $grp
             }
             $it = Add-LVRow $lvInfo @($row.Name, $row.Value) $null $groups[$row.Group]
-            if ($row.Value -cmatch 'CHƯA KÍCH HOẠT|KHÔNG CHÍNH HÃNG|CẢNH BÁO|HỎNG|SẮP ĐẦY|nên thay|Đã chai|: TẮT') { $it.ForeColor = $C.Red; $nWarn++ }
+            if ($row.Value -cmatch 'CHƯA KÍCH HOẠT|KHÔNG CHÍNH HÃNG|CẢNH BÁO|HỎNG|SẮP ĐẦY|nên thay|Đã chai|: TẮT') { $it.ForeColor = $UI.Red; $nWarn++ }
         }
         $lvInfo.EndUpdate()
         $machine = $script:InfoRows | Where-Object { $_.Name -eq 'Hệ điều hành' } | Select-Object -First 1
@@ -1400,10 +1408,10 @@ $script:TestRows = [ordered]@{}
 function Set-TestResult([string]$name, [string]$val) {
     $r = $script:TestRows[$name]; if (-not $r) { return }
     $r.Value = $val
-    $cols = @{ 'OK' = $C.Green; 'Lỗi' = $C.Red; 'Không có' = $C.Muted }
+    $cols = @{ 'OK' = $UI.Green; 'Lỗi' = $UI.Red; 'Không có' = $UI.Muted }
     foreach ($b in $r.Buttons) {
         if ($b.Text -eq $val) { $b.BackColor = $cols[$b.Text]; $b.ForeColor = [System.Drawing.Color]::White }
-        else { $b.BackColor = [System.Drawing.Color]::White; $b.ForeColor = $C.Text }
+        else { $b.BackColor = [System.Drawing.Color]::White; $b.ForeColor = $UI.Text }
     }
     $done = @($script:TestRows.Values | Where-Object { $_.Value }).Count
     $script:TestCount.Text = 'Đã test {0} / {1}' -f $done, $script:TestRows.Count
@@ -1417,7 +1425,7 @@ New-HeaderButtons $pgTest @(
 )
 
 $cardTest = New-Card $pgTest 20 76 992 540
-$hdrTest = New-Object System.Windows.Forms.Panel; $hdrTest.BackColor = $C.Soft
+$hdrTest = New-Object System.Windows.Forms.Panel; $hdrTest.BackColor = $UI.Soft
 [void](Add-Ctl $cardTest $hdrTest 1 1 990 32)
 foreach ($h in @(@('THIẾT BỊ', 14), @('THAO TÁC TEST', 210), @('KẾT QUẢ', 560), @('GHI CHÚ (in vào phiếu)', 790))) {
     $l = New-Label $hdrTest $h[0] $h[1] 6 220 20 -Muted -Font (New-Object System.Drawing.Font('Segoe UI', 8, [System.Drawing.FontStyle]::Bold))
@@ -1660,12 +1668,12 @@ $fillHw = {
     foreach ($d in $r) {
         $n++
         $it = Add-LVRow $lvHw @($d.Name, $d.Class, $d.Maker, $d.Ver, $d.Date, $d.Status)
-        if ($d.Bad) { $it.ForeColor = $C.Red; $nBad++ }
+        if ($d.Bad) { $it.ForeColor = $UI.Red; $nBad++ }
     }
     $lvHw.EndUpdate()
     if (-not $script:HwBadOnly) { $stHw.Text = [string]$n }
     $stBad.Text = [string]$nBad
-    $stBad.ForeColor = $C.Green; if ($nBad -gt 0) { $stBad.ForeColor = $C.Red }
+    $stBad.ForeColor = $UI.Green; if ($nBad -gt 0) { $stBad.ForeColor = $UI.Red }
     if ($nBad -gt 0) { Write-Log ('Có {0} thiết bị lỗi / thiếu driver (dòng màu đỏ). Bấm "Tìm driver mới" để thử tải từ Windows Update.' -f $nBad) 'WARN' }
     else { Write-Log 'Không có thiết bị nào lỗi hoặc thiếu driver.' 'OK' }
 }
@@ -1775,7 +1783,7 @@ function Start-BloatScan {
             $it = Add-LVRow $lvAppx @($a.Label, $danh, $tt) $a.Name
             $it.ToolTipText = $a.Name
             $it.Checked = $a.Rec
-            if ($a.Rec) { $it.ForeColor = $C.Red }
+            if ($a.Rec) { $it.ForeColor = $UI.Red }
         }
         $lvAppx.EndUpdate()
         $lvAppx.ShowItemToolTips = $true
@@ -1799,7 +1807,7 @@ function Fill-Win32 {
         foreach ($j in $Win32Junk) { if ($a.DisplayName -match $j[0]) { $note = $j[1]; break } }
         $it = Add-LVRow $lvW32 @($a.DisplayName, $a.DisplayVersion, $note) $a
         $it.ToolTipText = ('{0} - {1}' -f $a.DisplayName, $a.Publisher)
-        if ($note) { $it.ForeColor = $C.Red; $nJunk++ }
+        if ($note) { $it.ForeColor = $UI.Red; $nJunk++ }
     }
     $lvW32.EndUpdate()
     Write-Log ('Có {0} phần mềm, trong đó {1} phần mềm nghi rác / quảng cáo (màu đỏ).' -f $lvW32.Items.Count, $nJunk) 'OK'
@@ -2168,7 +2176,7 @@ $lvLan.ShowItemToolTips = $true
             elseif ($h.Ports -match '80') { $tag = 'Web' }
             $it = Add-LVRow $lvLan @($h.IP, $h.Host, $h.MAC, $h.Ping, $tag) $h.IP
             $it.ToolTipText = 'Cổng mở: ' + $h.Ports
-            if ($tag -eq 'MÁY IN') { $it.ForeColor = $C.Accent }
+            if ($tag -eq 'MÁY IN') { $it.ForeColor = $UI.Accent }
         }
         $lvLan.EndUpdate()
         Write-Log ('Quét LAN xong: tìm thấy {0} thiết bị (rê chuột lên dòng để xem cổng mở).' -f $lvLan.Items.Count) 'OK'
@@ -2483,7 +2491,7 @@ function Refresh-Firewall {
         foreach ($p in $o.Profiles) {
             $t = $script:FwProf[$p.Name]; if (-not $t) { continue }
             Set-Toggle $t.Toggle $p.On
-            if ($p.On) { $t.Status.Text = 'ĐANG BẬT'; $t.Status.ForeColor = $C.Green } else { $t.Status.Text = 'ĐANG TẮT'; $t.Status.ForeColor = $C.Red }
+            if ($p.On) { $t.Status.Text = 'ĐANG BẬT'; $t.Status.ForeColor = $UI.Green } else { $t.Status.Text = 'ĐANG TẮT'; $t.Status.ForeColor = $UI.Red }
         }
         $cats = @{ 'Public' = 'Công cộng (Public) - máy khác KHÔNG thấy máy này'; 'Private' = 'Riêng tư (Private) - cho phép chia sẻ'; 'DomainAuthenticated' = 'Domain công ty' }
         $lines = @()
@@ -2497,7 +2505,7 @@ function Refresh-Firewall {
             $dir = 'Vào'; if ($x.Dir -eq 'Outbound') { $dir = 'Ra' }
             $act = 'Cho phép'; if ($x.Act -eq 'Block') { $act = 'CHẶN' }
             $it = Add-LVRow $lvFw @($x.Name, $dir, $act, $x.Proto, $x.Target) $x.Id
-            if ($act -eq 'CHẶN') { $it.ForeColor = $C.Red }
+            if ($act -eq 'CHẶN') { $it.ForeColor = $UI.Red }
         }
         $lvFw.EndUpdate()
     }
@@ -2639,18 +2647,18 @@ New-HeaderButtons $pgFw @(
 #  TRANG 8: AN TOÀN & SHA-256
 # ============================================================
 $pgAbout = New-Page 'about' 'An toàn & SHA-256' 0xE72E 'Thông tin tác giả, cam kết an toàn và kiểm chứng file bằng mã SHA-256'
-$navSep = New-Object System.Windows.Forms.Panel; $navSep.BackColor = $C.SideHover
+$navSep = New-Object System.Windows.Forms.Panel; $navSep.BackColor = $UI.SideHover
 [void](Add-Ctl $sidebar $navSep 14 ($script:navY - 42) 200 1)
 $script:Nav['about'].Panel.Top = (S ($script:navY - 36))
 
 $cardMe = New-Card $pgAbout 20 76 400 540
 $bigLogo = New-Object System.Windows.Forms.Label
-$bigLogo.BackColor = $C.Accent; $bigLogo.ForeColor = [System.Drawing.Color]::White
+$bigLogo.BackColor = $UI.Accent; $bigLogo.ForeColor = [System.Drawing.Color]::White
 $bigLogo.Font = New-Object System.Drawing.Font('Segoe MDL2 Assets', 22); $bigLogo.Text = [string][char]0xE7F8; $bigLogo.TextAlign = 'MiddleCenter'
 [void](Add-Ctl $cardMe $bigLogo 22 22 56 56)
 [void](New-Label $cardMe $AppName 92 22 290 28 -Font (New-Object System.Drawing.Font('Segoe UI', 14, [System.Drawing.FontStyle]::Bold)))
 [void](New-Label $cardMe ('Phiên bản {0} · cập nhật {1} · Windows 10 / 11' -f $AppVersion, $AppDate) 92 52 290 20 -Muted -Font $FontSmall)
-$authBox = New-Object System.Windows.Forms.Panel; $authBox.BackColor = $C.Soft
+$authBox = New-Object System.Windows.Forms.Panel; $authBox.BackColor = $UI.Soft
 [void](Add-Ctl $cardMe $authBox 22 96 356 66)
 [void](New-Label $authBox 'Tác giả' 14 8 200 18 -Muted -Font $FontSmall)
 [void](New-Label $authBox $AppAuthor 14 26 300 30 -Font (New-Object System.Drawing.Font('Segoe UI', 14, [System.Drawing.FontStyle]::Bold)))
@@ -2664,7 +2672,7 @@ foreach ($pr in @(
         'Mọi thay đổi registry, IP, tường lửa đều được sao lưu để hoàn tác.',
         'Mọi thao tác được ghi nhật ký để kiểm tra lại.')) {
     $ck = New-Label $cardMe ([string][char]0xE73E) 22 $py 22 22 -Font $FontIcon
-    $ck.ForeColor = $C.Green
+    $ck.ForeColor = $UI.Green
     $pt = New-Label $cardMe $pr 48 $py 330 46
     $pt.TextAlign = 'TopLeft'
     $py += 50
@@ -2675,7 +2683,7 @@ $selfHash = ''
 try { $selfHash = (Get-FileHash -Path $PSCommandPath -Algorithm SHA256).Hash } catch { $selfHash = 'Không đọc được' }
 $tbSelf = New-TextBox $cardSha 14 50 552 28 $selfHash -ReadOnly
 $tbSelf.Font = New-Object System.Drawing.Font('Consolas', 10)
-$tbSelf.BackColor = $C.Side; $tbSelf.ForeColor = Hex '#E2E8F0'
+$tbSelf.BackColor = $UI.Side; $tbSelf.ForeColor = Hex '#E2E8F0'
 [void](New-Button $cardSha 'Sao chép' 486 6 80 28 { [System.Windows.Forms.Clipboard]::SetText($tbSelf.Text); Write-Log 'Đã sao chép mã SHA-256.' 'OK' })
 [void](New-Label $cardSha 'Dán mã công bố (trong file SHA256.txt) để so sánh' 14 88 552 18 -Muted -Font $FontSmall)
 $tbPub = New-TextBox $cardSha 14 108 440 28
