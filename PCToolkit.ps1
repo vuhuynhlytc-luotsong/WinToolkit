@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 <#
-    PC TOOLKIT KỸ THUẬT  -  v2.3  (cập nhật 05/12/2026)
+    PC TOOLKIT KỸ THUẬT  -  v2.4  (cập nhật 06/12/2026)
     https://github.com/vuhuynhlytc-luotsong/WinToolkit
     Tác giả: Huỳnh Vũ
 
@@ -65,14 +65,15 @@ if (-not $DebugMode) { try { [void][PCTK.Native]::ShowWindow([PCTK.Native]::GetC
 #  CẤU HÌNH CHUNG
 # ============================================================
 $AppName    = 'PC Toolkit Kỹ Thuật'
-$AppVersion = '2.3'
-$AppDate    = '05/12/2026'
+$AppVersion = '2.4'
+$AppDate    = '06/12/2026'
 $AppAuthor  = 'Huỳnh Vũ'
 $RepoOwner  = 'vuhuynhlytc-luotsong'
 $RepoName   = 'WinToolkit'
 $RepoBranch = 'main'
 $RepoRaw    = 'https://raw.githubusercontent.com/{0}/{1}/{2}/' -f $RepoOwner, $RepoName, $RepoBranch
 $RepoWeb    = 'https://github.com/{0}/{1}' -f $RepoOwner, $RepoName
+$RepoApi    = 'https://api.github.com/repos/{0}/{1}/contents/' -f $RepoOwner, $RepoName
 $DataDir    = Join-Path $env:ProgramData 'PCToolkit'
 $BackupDir  = Join-Path $DataDir 'Backup'
 $ReportDir  = Join-Path $DataDir 'Reports'
@@ -573,6 +574,7 @@ function Select-Page([string]$key) {
         else { $n.Panel.BackColor = $UI.Side; $n.Text.ForeColor = $UI.SideText; $n.Icon.ForeColor = $UI.SideText; $n.Text.Font = $FontUI }
     }
     $script:CurrentPage = $key
+    if ($key -eq 'bloat' -and -not $script:BloatScanned) { $script:BloatScanned = $true; Start-W32Scan; Start-BloatScan }
     $script:Pages[$key].Focus() | Out-Null
 }
 
@@ -1631,21 +1633,236 @@ $BloatRemove = {
     return $log
 }
 
-$Win32Junk = @(
-    @('McAfee|Norton', 'Diệt virus dùng thử, hay hiện quảng cáo'),
-    @('WildTangent', 'Game quảng cáo cài sẵn'),
-    @('Driver Booster|DriverEasy|Driver Easy|DriverPack|Driver Reviver|Driver Support|DriverMax', 'Phần mềm driver, hay quảng cáo / cài kèm'),
-    @('Advanced SystemCare|Reimage|Restoro|PC Accelerate|Segurazo|SAntivirus|ByteFence|Wave Browser|OneLaunch|Web Companion|Shift Browser|PC App Store|Hola VPN|Search Protect', 'Hay bị cài kèm (PUP) - nên gỡ'),
-    @('Baidu|360 Total Security|Tencent PC Manager', 'Hay cài kèm, quảng cáo'),
-    @('ExpressVPN|Booking\.com|Dropbox Promotion|Amazon Assistant', 'Ứng dụng quảng cáo của hãng máy')
+
+# ============================================================
+#  DANH SÁCH PHẦN MỀM RÁC / CÀI KÈM (Win32)
+#  Name   = nhận diện theo tên trong Apps & features
+#  Proc   = tên tiến trình / dịch vụ / lệnh khởi động liên quan
+#  Folder = tên thư mục cài đặt / dữ liệu cần dọn
+#  Task   = tên tác vụ hẹn giờ (Task Scheduler)
+#  Level  = bad (nên gỡ) / warn (tùy khách)
+# ============================================================
+$JunkDefs = @(
+    [pscustomobject]@{ Name = '360 Total Security|360 Security|360\s*Safe|360安全'; Label = '360 Total Security - rất nặng máy, khó gỡ'; Level = 'bad'
+        Proc = '^(360.*|QH.*|ZhuDongFangYu|LiveUpdate360|SoftMgr.*)$'; Folder = '^(360.*|Qihoo.*)$'; Task = '360'
+        Hint = '360: mở 360 > Cài đặt > tắt "Tự bảo vệ" (Self-protection) trước, rồi gỡ cài đặt. Nếu vẫn kẹt, vào Safe Mode và bấm "Dọn sạch tàn dư".' }
+    [pscustomobject]@{ Name = '^Opera( GX)?( Stable| Browser)?|Opera Browser Assistant'; Label = 'Trình duyệt Opera - hay cài kèm, chạy ngầm'; Level = 'warn'
+        Proc = '^(opera|opera_gx|opera_crashreporter|opera_autoupdate|browser_assistant)$'; Folder = '^(Opera|Opera GX|Opera Software|Opera Stable)$'; Task = '^Opera'
+        Hint = 'Opera: gỡ cài đặt (tick "Xóa dữ liệu người dùng" nếu khách không dùng), sau đó "Dọn sạch tàn dư" để xóa Browser Assistant và tác vụ tự cập nhật.' }
+    [pscustomobject]@{ Name = 'Avast Free Antivirus|Avast Secure Browser|Avast One|AVG AntiVirus|AVG Secure Browser|AVG Internet Security'; Label = 'Diệt virus / trình duyệt cài kèm (Avast/AVG) - nặng máy'; Level = 'warn'
+        Proc = '^(Avast.*|AVG.*|asw.*|aswbIDSAgent|wsc_proxy|afwServ|AvastSvc|AVGSvc)$'; Folder = '^(Avast.*|AVAST Software|AVG.*)$'; Task = 'Avast|AVG'
+        Hint = 'Avast/AVG có tự bảo vệ: nên dùng công cụ gỡ chính hãng "Avast Clear" / "AVG Clear" (chạy trong Safe Mode). Windows Defender sẽ tự bật lại sau khi gỡ.' }
+    [pscustomobject]@{ Name = '^McAfee|WebAdvisor by McAfee'; Label = 'McAfee dùng thử - hay quảng cáo'; Level = 'warn'
+        Proc = '^(McAfee.*|mc-.*|mfe.*|McAPExe|ModuleCoreService|PEFService|MMSSHOST|McUICnt)$'; Folder = '^(McAfee.*)$'; Task = 'McAfee'
+        Hint = 'McAfee: nếu trình gỡ bị lỗi, dùng công cụ chính hãng "MCPR" (McAfee Consumer Product Removal).' }
+    [pscustomobject]@{ Name = '^Norton'; Label = 'Norton dùng thử - hay quảng cáo'; Level = 'warn'
+        Proc = '^(Norton.*|NortonSecurity|nsWscSvc)$'; Folder = '^(Norton.*|NortonInstaller)$'; Task = 'Norton'
+        Hint = 'Norton: nếu trình gỡ bị lỗi, dùng công cụ chính hãng "Norton Remove and Reinstall".' }
+    [pscustomobject]@{ Name = 'Baidu'; Label = 'Phần mềm Baidu - cài kèm, quảng cáo'; Level = 'bad'
+        Proc = '^(Baidu.*|BD.*Svc)$'; Folder = '^(Baidu.*)$'; Task = 'Baidu'; Hint = '' }
+    [pscustomobject]@{ Name = 'Tencent PC Manager|QQPCMgr|QQ PC Manager|腾讯电脑管家'; Label = 'Tencent PC Manager - cài kèm'; Level = 'bad'
+        Proc = '^(QQPC.*|Tencent.*|QMDL.*)$'; Folder = '^(Tencent|QQPCMgr)$'; Task = 'Tencent|QQPC'; Hint = '' }
+    [pscustomobject]@{ Name = 'Kingsoft Antivirus|Cheetah|Clean Master|Kingsoft PC Doctor'; Label = 'Kingsoft / Cheetah - cài kèm, quảng cáo'; Level = 'bad'
+        Proc = '^(kxe.*|ksafe.*|Kingsoft.*|Cheetah.*|CleanMaster.*|cmtray)$'; Folder = '^(Kingsoft.*|kingsoft antivirus|Cheetah.*|Clean Master)$'; Task = 'Kingsoft|Cheetah|CleanMaster'; Hint = '' }
+    [pscustomobject]@{ Name = 'Yandex'; Label = 'Yandex - trình duyệt/thanh công cụ cài kèm'; Level = 'bad'
+        Proc = '^(Yandex.*)$'; Folder = '^(Yandex.*)$'; Task = 'Yandex'; Hint = '' }
+    [pscustomobject]@{ Name = 'UC Browser|UCBrowser'; Label = 'UC Browser - cài kèm'; Level = 'bad'
+        Proc = '^(UCBrowser.*|UCService)$'; Folder = '^(UCBrowser|UCWeb)$'; Task = 'UCBrowser'; Hint = '' }
+    [pscustomobject]@{ Name = 'Wave Browser'; Label = 'Wave Browser - phần mềm quảng cáo (PUP)'; Level = 'bad'
+        Proc = '^(wavebrowser|Wave.*|SWUpdater.*)$'; Folder = '^(WaveBrowser|Wavesor.*)$'; Task = 'Wave'; Hint = '' }
+    [pscustomobject]@{ Name = 'OneLaunch'; Label = 'OneLaunch - phần mềm quảng cáo (PUP)'; Level = 'bad'
+        Proc = '^(OneLaunch.*|onelaunchtray)$'; Folder = '^(OneLaunch)$'; Task = 'OneLaunch'; Hint = '' }
+    [pscustomobject]@{ Name = 'Shift Browser|^Shift$'; Label = 'Shift Browser - phần mềm quảng cáo (PUP)'; Level = 'bad'
+        Proc = '^(ShiftBrowser.*)$'; Folder = '^(Shift|ShiftBrowser)$'; Task = 'Shift'; Hint = '' }
+    [pscustomobject]@{ Name = 'WebDiscover|Web Navigator|WebNavigatorBrowser|PDFSpark|PC App Store'; Label = 'Trình duyệt / app quảng cáo (PUP)'; Level = 'bad'
+        Proc = '^(WebDiscover.*|WebNavigator.*|PDFSpark.*|PCAppStore.*)$'; Folder = '^(WebDiscover.*|WebNavigator.*|PDFSpark|PCAppStore)$'; Task = 'WebDiscover|WebNavigator|PDFSpark|PCAppStore'; Hint = '' }
+    [pscustomobject]@{ Name = 'Segurazo|SAntivirus|ByteFence|Search Protect|Hola'; Label = 'Phần mềm quảng cáo / giả diệt virus (PUP)'; Level = 'bad'
+        Proc = '^(Segurazo.*|SAntivirus.*|ByteFence.*|SearchProtect.*|cltmng.*|hola.*)$'; Folder = '^(Segurazo|SAntivirus|ByteFence|SearchProtect|Hola)$'; Task = 'Segurazo|SAntivirus|ByteFence|Hola'; Hint = '' }
+    [pscustomobject]@{ Name = 'Reimage|Restoro|Fortect|PC Accelerate|PC Optimizer|Advanced PC Cleaner|Driver Support|Driver Reviver|DriverMax|DriverPack|DriverEasy|Driver Easy'; Label = 'Phần mềm "dọn máy / driver" quảng cáo'; Level = 'bad'
+        Proc = '^(Reimage.*|Restoro.*|Fortect.*|PCAccelerate.*|DriverSupport.*|DriverReviver.*|DriverMax.*|DrvPack.*|DriverEasy.*)$'; Folder = '^(Reimage.*|Restoro|Fortect|PC Accelerate.*|Driver Support|Driver Reviver|DriverMax|DriverPack.*|Easeware|DriverEasy.*)$'; Task = 'Reimage|Restoro|Fortect|Driver'; Hint = '' }
+    [pscustomobject]@{ Name = 'Driver Booster|Advanced SystemCare|IObit|Smart Defrag'; Label = 'IObit (Driver Booster...) - quảng cáo, cài kèm'; Level = 'warn'
+        Proc = '^(DriverBooster|ASC|IObit.*|SmartDefrag|ProductHelper|ASCService)$'; Folder = '^(IObit.*|Driver Booster.*|Advanced SystemCare.*)$'; Task = 'IObit|Driver Booster|Advanced SystemCare'; Hint = '' }
+    [pscustomobject]@{ Name = '^CCleaner'; Label = 'CCleaner - hay quảng cáo, cài kèm'; Level = 'warn'
+        Proc = '^(CCleaner.*)$'; Folder = '^(CCleaner)$'; Task = 'CCleaner'; Hint = '' }
+    [pscustomobject]@{ Name = 'WildTangent'; Label = 'Game quảng cáo cài sẵn'; Level = 'warn'
+        Proc = '^(WildTangent.*|GameConsole)$'; Folder = '^(WildTangent.*)$'; Task = 'WildTangent'; Hint = '' }
+    [pscustomobject]@{ Name = 'ExpressVPN|Booking\.com|Dropbox Promotion|Amazon Assistant'; Label = 'Ứng dụng quảng cáo của hãng máy'; Level = 'warn'
+        Proc = '^(ExpressVPN.*|AmazonAssistant.*)$'; Folder = '^(ExpressVPN|Amazon Assistant)$'; Task = 'ExpressVPN|Amazon'; Hint = '' }
 )
 
-function Get-Win32Apps {
+# ---------- Quét: phần mềm đã cài + đang chạy ngầm ----------
+$JunkScan = {
+    param($defs)
+    function Get-Dir([string]$s) {
+        if (-not $s) { return '' }
+        $m = [regex]::Match($s, '^\s*"([^"]+)"')
+        $p = ''
+        if ($m.Success) { $p = $m.Groups[1].Value } else { $p = ($s -split '\s+/|,')[0].Trim() }
+        if ($p -match '(?i)\\(msiexec|rundll32)\.exe') { return '' }
+        try { if ($p -match '\.\w{2,4}$') { $p = [System.IO.Path]::GetDirectoryName($p) } } catch { return '' }
+        return $p.TrimEnd('\')
+    }
+    function Test-SafeDir([string]$d) {
+        if (-not $d -or $d.Length -lt 8) { return $false }
+        $bad = @($env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData, "$env:SystemDrive\Users", "$env:SystemDrive\")
+        foreach ($b in $bad) { if ($b -and $d.TrimEnd('\') -ieq $b.TrimEnd('\')) { return $false } }
+        if ($d -like "$env:SystemRoot*") { return $false }
+        $leaf = Split-Path $d -Leaf
+        if ($leaf -match '^(Microsoft.*|Windows.*|Common Files|Intel|NVIDIA.*|AMD|Realtek|Programs|Local|Roaming|AppData|Users)$') { return $false }
+        return $true
+    }
     $paths = @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*')
     $items = foreach ($p in $paths) { Get-ItemProperty -Path $p -ErrorAction SilentlyContinue }
-    return @($items | Where-Object { $_.DisplayName -and $_.UninstallString -and $_.SystemComponent -ne 1 -and -not $_.ParentKeyName } | Sort-Object DisplayName -Unique)
+    $apps = @($items | Where-Object { $_.DisplayName -and $_.UninstallString -and $_.SystemComponent -ne 1 -and -not $_.ParentKeyName } | Sort-Object DisplayName -Unique)
+
+    $procs = @(Get-Process -ErrorAction SilentlyContinue | ForEach-Object { $pp = ''; try { $pp = $_.Path } catch {}; [pscustomobject]@{ Name = $_.ProcessName; Path = [string]$pp; Mem = [double]$_.WorkingSet64 } })
+    $svcs = @(Get-CimInstance Win32_Service -ErrorAction SilentlyContinue | Select-Object Name, DisplayName, PathName)
+    $runs = New-Object System.Collections.ArrayList
+    foreach ($rk in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run')) {
+        $k = Get-Item -Path $rk -ErrorAction SilentlyContinue
+        if ($k) { foreach ($n in $k.GetValueNames()) { [void]$runs.Add([pscustomobject]@{ Name = $n; Data = [string]$k.GetValue($n) }) } }
+    }
+    $tasks = @(Get-ScheduledTask -ErrorAction SilentlyContinue | ForEach-Object { [pscustomobject]@{ Name = $_.TaskName; Exec = (@($_.Actions | ForEach-Object { $_.Execute }) -join ' ') } })
+
+    $out = New-Object System.Collections.ArrayList
+    foreach ($a in $apps) {
+        $j = $null
+        foreach ($d in $defs) { if ($a.DisplayName -match $d.Name) { $j = $d; break } }
+        $dir = [string]$a.InstallLocation
+        if (-not $dir) { $dir = Get-Dir ([string]$a.DisplayIcon) }
+        if (-not $dir) { $dir = Get-Dir ([string]$a.UninstallString) }
+        $dir = $dir.TrimEnd('\')
+        if (-not (Test-SafeDir $dir)) { $dir = '' }
+        $pm = @($procs | Where-Object { ($dir -and $_.Path -and $_.Path.StartsWith($dir + '\', [StringComparison]::OrdinalIgnoreCase)) -or ($j -and $_.Name -match $j.Proc) })
+        $sm = @($svcs | Where-Object { ($dir -and $_.PathName -and $_.PathName.IndexOf($dir, [StringComparison]::OrdinalIgnoreCase) -ge 0) -or ($j -and $_.Name -match $j.Proc) })
+        $rm = @($runs | Where-Object { ($dir -and $_.Data.IndexOf($dir, [StringComparison]::OrdinalIgnoreCase) -ge 0) -or ($j -and ($_.Name -match $j.Folder -or $_.Name -match $j.Proc)) })
+        $tm = @($tasks | Where-Object { ($dir -and $_.Exec.IndexOf($dir, [StringComparison]::OrdinalIgnoreCase) -ge 0) -or ($j -and $_.Name -match $j.Task) })
+        $mem = ($pm | Measure-Object -Property Mem -Sum).Sum
+        [void]$out.Add([pscustomobject]@{
+            Name = [string]$a.DisplayName; Publisher = [string]$a.Publisher; Version = [string]$a.DisplayVersion
+            Uninstall = [string]$a.UninstallString; Quiet = [string]$a.QuietUninstallString; RegKey = [string]$a.PSPath
+            Dir = $dir; Junk = $j; Procs = $pm.Count; MemMB = [Math]::Round($mem / 1MB); Svcs = $sm.Count; Runs = $rm.Count; Tasks = $tm.Count
+        })
+    }
+    return $out
 }
 
+# ---------- Lập kế hoạch dọn sạch tàn dư ----------
+$JunkPlan = {
+    param($app)
+    $j = $app.Junk
+    $dir = [string]$app.Dir
+    $plan = [ordered]@{ Procs = @(); Svcs = @(); Tasks = @(); Runs = @(); Dirs = @(); Files = @(); Keys = @() }
+    $plan.Procs = @(Get-Process -ErrorAction SilentlyContinue | Where-Object {
+        $pp = ''; try { $pp = $_.Path } catch {}
+        ($dir -and $pp -and $pp.StartsWith($dir + '\', [StringComparison]::OrdinalIgnoreCase)) -or ($j -and $_.ProcessName -match $j.Proc)
+    } | ForEach-Object { [pscustomobject]@{ Id = $_.Id; Name = $_.ProcessName } })
+    $plan.Svcs = @(Get-CimInstance Win32_Service -ErrorAction SilentlyContinue | Where-Object {
+        ($dir -and $_.PathName -and $_.PathName.IndexOf($dir, [StringComparison]::OrdinalIgnoreCase) -ge 0) -or ($j -and $_.Name -match $j.Proc)
+    } | ForEach-Object { [pscustomobject]@{ Name = $_.Name; Display = $_.DisplayName } })
+    $plan.Tasks = @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object {
+        $ex = (@($_.Actions | ForEach-Object { $_.Execute }) -join ' ')
+        ($dir -and $ex.IndexOf($dir, [StringComparison]::OrdinalIgnoreCase) -ge 0) -or ($j -and $_.TaskName -match $j.Task)
+    } | ForEach-Object { [pscustomobject]@{ Name = $_.TaskName; Path = $_.TaskPath } })
+    foreach ($rk in @('HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run')) {
+        $k = Get-Item -Path $rk -ErrorAction SilentlyContinue
+        if (-not $k) { continue }
+        foreach ($n in $k.GetValueNames()) {
+            $data = [string]$k.GetValue($n)
+            if (($dir -and $data.IndexOf($dir, [StringComparison]::OrdinalIgnoreCase) -ge 0) -or ($j -and ($n -match $j.Folder -or $n -match $j.Proc))) {
+                $plan.Runs += [pscustomobject]@{ Key = $rk; Name = $n; Data = $data }
+            }
+        }
+    }
+    $dirs = New-Object System.Collections.ArrayList
+    if ($dir -and (Test-Path $dir)) { [void]$dirs.Add($dir) }
+    if ($j) {
+        $bases = @($env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData)
+        foreach ($u in @(Get-ChildItem -Path "$env:SystemDrive\Users" -Directory -ErrorAction SilentlyContinue)) {
+            foreach ($sub in @('AppData\Local', 'AppData\Roaming', 'AppData\LocalLow', 'AppData\Local\Programs')) { $bases += (Join-Path $u.FullName $sub) }
+        }
+        foreach ($b in $bases) {
+            if (-not $b -or -not (Test-Path $b)) { continue }
+            foreach ($d in @(Get-ChildItem -Path $b -Directory -ErrorAction SilentlyContinue)) {
+                if ($d.Name -match $j.Folder -and -not ($dirs -contains $d.FullName)) { [void]$dirs.Add($d.FullName) }
+            }
+        }
+        $lnkBases = @("$env:ProgramData\Microsoft\Windows\Start Menu\Programs", "$env:SystemDrive\Users\Public\Desktop")
+        foreach ($u in @(Get-ChildItem -Path "$env:SystemDrive\Users" -Directory -ErrorAction SilentlyContinue)) {
+            $lnkBases += (Join-Path $u.FullName 'Desktop'); $lnkBases += (Join-Path $u.FullName 'AppData\Roaming\Microsoft\Windows\Start Menu\Programs')
+        }
+        foreach ($b in $lnkBases) {
+            if (-not (Test-Path $b)) { continue }
+            foreach ($f in @(Get-ChildItem -Path $b -ErrorAction SilentlyContinue)) {
+                $nm = [System.IO.Path]::GetFileNameWithoutExtension($f.Name)
+                if ($nm -match $j.Name -or $nm -match $j.Folder) {
+                    if ($f.PSIsContainer) { if (-not ($dirs -contains $f.FullName)) { [void]$dirs.Add($f.FullName) } } else { $plan.Files += $f.FullName }
+                }
+            }
+        }
+    }
+    # Không đụng thư mục hệ thống
+    $plan.Dirs = @($dirs | Where-Object { $_ -and $_.Length -gt 8 -and $_ -notlike "$env:SystemRoot*" -and (Split-Path $_ -Leaf) -notmatch '^(Microsoft.*|Windows.*|Common Files|Programs|Desktop)$' })
+    if ($app.RegKey) { $plan.Keys = @($app.RegKey) }
+    return [pscustomobject]$plan
+}
+
+# ---------- Thực hiện dọn sạch (có sao lưu + cách ly) ----------
+$JunkExec = {
+    param($plan, [string]$backupDir, [string]$stamp, [string]$appName)
+    $log = New-Object System.Collections.ArrayList
+    function L([string]$lv, [string]$m) { [void]$log.Add($lv + '|' + $m) }
+    function To-RegExe([string]$ps) { return ($ps -replace '^Microsoft\.PowerShell\.Core\\Registry::', '' -replace '^HKLM:\\', 'HKEY_LOCAL_MACHINE\' -replace '^HKCU:\\', 'HKEY_CURRENT_USER\') }
+    $bk = Join-Path $backupDir ('dondep_{0}' -f $stamp)
+    New-Item -ItemType Directory -Path $bk -Force | Out-Null
+
+    foreach ($p in $plan.Procs) { try { Stop-Process -Id $p.Id -Force -ErrorAction Stop; L 'OK' ('Đã tắt tiến trình ' + $p.Name) } catch { L 'WARN' ('Không tắt được tiến trình ' + $p.Name + ' (có thể bị tự bảo vệ)') } }
+    Start-Sleep -Milliseconds 800
+    foreach ($s in $plan.Svcs) {
+        $key = 'HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Services\' + $s.Name
+        & reg.exe export $key (Join-Path $bk ('service_' + $s.Name + '.reg')) /y 2>&1 | Out-Null
+        try { Stop-Service -Name $s.Name -Force -ErrorAction Stop } catch {}
+        $o = & sc.exe delete $s.Name 2>&1
+        if ($LASTEXITCODE -eq 0) { L 'OK' ('Đã xóa dịch vụ ' + $s.Name) } else { L 'WARN' ('Không xóa được dịch vụ ' + $s.Name + ': ' + ($o -join ' ')) }
+    }
+    foreach ($t in $plan.Tasks) {
+        try {
+            Export-ScheduledTask -TaskName $t.Name -TaskPath $t.Path -ErrorAction Stop | Set-Content -Path (Join-Path $bk ('task_' + ($t.Name -replace '[\\/:*?"<>|]', '_') + '.xml')) -Encoding Unicode
+            Unregister-ScheduledTask -TaskName $t.Name -TaskPath $t.Path -Confirm:$false -ErrorAction Stop
+            L 'OK' ('Đã xóa tác vụ hẹn giờ ' + $t.Name)
+        } catch { L 'WARN' ('Không xóa được tác vụ ' + $t.Name) }
+    }
+    $doneKeys = @{}
+    foreach ($r in $plan.Runs) {
+        if (-not $doneKeys.ContainsKey($r.Key)) {
+            & reg.exe export (To-RegExe $r.Key) (Join-Path $bk ('run_' + ($doneKeys.Count + 1) + '.reg')) /y 2>&1 | Out-Null
+            $doneKeys[$r.Key] = 1
+        }
+        try { Remove-ItemProperty -Path $r.Key -Name $r.Name -ErrorAction Stop; L 'OK' ('Đã bỏ khởi động cùng Windows: ' + $r.Name) } catch { L 'WARN' ('Không bỏ được mục khởi động ' + $r.Name) }
+    }
+    foreach ($d in $plan.Dirs) {
+        if (-not (Test-Path $d)) { continue }
+        $drive = [System.IO.Path]::GetPathRoot($d)
+        if ($drive -ieq ($env:SystemDrive + '\')) { $qroot = Join-Path $env:ProgramData ('PCToolkit\Quarantine\' + $stamp) }
+        else { $qroot = Join-Path $drive ('PCToolkit_Quarantine\' + $stamp) }
+        New-Item -ItemType Directory -Path $qroot -Force | Out-Null
+        $dest = Join-Path $qroot (($d -replace '^[A-Za-z]:\\', '') -replace '[\\/:]', '_')
+        try { Move-Item -LiteralPath $d -Destination $dest -Force -ErrorAction Stop; L 'OK' ('Đã chuyển vào vùng cách ly: ' + $d) }
+        catch { L 'WARN' ('Thư mục đang bị khóa, chưa dọn được: ' + $d + ' - khởi động lại máy (hoặc Safe Mode) rồi dọn lại') }
+    }
+    foreach ($f in $plan.Files) {
+        $qroot = Join-Path $env:ProgramData ('PCToolkit\Quarantine\' + $stamp)
+        New-Item -ItemType Directory -Path $qroot -Force | Out-Null
+        try { Move-Item -LiteralPath $f -Destination (Join-Path $qroot ([System.IO.Path]::GetFileName($f))) -Force -ErrorAction Stop; L 'OK' ('Đã bỏ lối tắt: ' + $f) } catch {}
+    }
+    foreach ($k in $plan.Keys) {
+        $rk = To-RegExe $k
+        & reg.exe export $rk (Join-Path $bk 'uninstall_key.reg') /y 2>&1 | Out-Null
+        try { Remove-Item -Path $k -Recurse -Force -ErrorAction Stop; L 'OK' ('Đã xóa mục "' + $appName + '" khỏi Apps & features') } catch { L 'WARN' 'Không xóa được mục trong Apps & features' }
+    }
+    L 'INFO' ('Sao lưu (file .reg / .xml để khôi phục): ' + $bk)
+    return $log
+}
 
 # ============================================================
 #  TRANG 3: DRIVER WINDOWS
@@ -1773,61 +1990,165 @@ New-HeaderButtons $pgBloat @(
     }, 'normal', 'BtnAds')
 )
 
-$cardAppx = New-Card $pgBloat 20 76 490 540 'Ứng dụng Store cài sẵn'
-$lvAppx = New-ListView $cardAppx 1 41 488 497 @('Ứng dụng:250', 'Đánh giá:90', 'Trạng thái:120') -Check
+$cardAppx = New-Card $pgBloat 20 76 380 540 'Ứng dụng Store cài sẵn'
+$lvAppx = New-ListView $cardAppx 1 41 378 497 @('Ứng dụng:225', 'Đánh giá:120') -Check
+$lvAppx.ShowItemToolTips = $true
 $lvAppx.Add_ItemChecked({ Update-BloatCount })
 function Start-BloatScan {
     $lvAppx.Items.Clear()
-    Start-Bg -Script $BloatScan -ArgList @(, $BloatList) -Title 'quét ứng dụng rác' -OnDone {
+    Start-Bg -Script $BloatScan -ArgList @(, $BloatList) -Title 'quét ứng dụng Store rác' -OnDone {
         param($r)
         $lvAppx.BeginUpdate()
         foreach ($a in $r) {
             $danh = 'Tùy khách'; if ($a.Rec) { $danh = 'Khuyên gỡ' }
-            $tt = 'Đang cài'; if (-not $a.Inst) { $tt = 'Chỉ bản cài sẵn' }
-            $it = Add-LVRow $lvAppx @($a.Label, $danh, $tt) $a.Name
+            if (-not $a.Inst) { $danh += ' (cài sẵn)' }
+            $it = Add-LVRow $lvAppx @($a.Label, $danh) $a.Name
             $it.ToolTipText = $a.Name
             $it.Checked = $a.Rec
             if ($a.Rec) { $it.ForeColor = $UI.Red }
         }
         $lvAppx.EndUpdate()
-        $lvAppx.ShowItemToolTips = $true
         Update-BloatCount
-        Write-Log ('Tìm thấy {0} ứng dụng trong danh sách rác. Mục "Khuyên gỡ" đã được chọn sẵn.' -f $lvAppx.Items.Count) 'OK'
+        Write-Log ('Store: {0} ứng dụng trong danh sách rác, mục "Khuyên gỡ" đã chọn sẵn.' -f $lvAppx.Items.Count) 'OK'
     }
 }
-[void](New-Button $cardAppx 'Quét' 250 6 70 28 { Start-BloatScan })
-[void](New-Button $cardAppx 'Chọn khuyên gỡ' 326 6 110 28 { foreach ($it in $lvAppx.Items) { $it.Checked = ($it.SubItems[1].Text -eq 'Khuyên gỡ') } })
-[void](New-Button $cardAppx 'Bỏ' 442 6 40 28 { foreach ($it in $lvAppx.Items) { $it.Checked = $false } })
+[void](New-Button $cardAppx 'Quét' 168 6 56 28 { Start-BloatScan })
+[void](New-Button $cardAppx 'Khuyên gỡ' 230 6 84 28 { foreach ($it in $lvAppx.Items) { $it.Checked = ($it.SubItems[1].Text -like 'Khuyên gỡ*') } })
+[void](New-Button $cardAppx 'Bỏ' 320 6 46 28 { foreach ($it in $lvAppx.Items) { $it.Checked = $false } })
 
-$cardW32 = New-Card $pgBloat 522 76 490 540 'Phần mềm đã cài (Win32)'
-$lvW32 = New-ListView $cardW32 1 41 488 455 @('Phần mềm:200', 'Phiên bản:80', 'Đánh giá:180')
+# ---------- Phần mềm Win32: nhận diện rác + đang chạy ngầm ----------
+$cardW32 = New-Card $pgBloat 412 76 600 540 'Phần mềm đã cài (Win32)'
+$chkJunkOnly = New-Object System.Windows.Forms.CheckBox
+$chkJunkOnly.Text = 'Chỉ hiện phần mềm rác'
+$chkJunkOnly.BackColor = [System.Drawing.Color]::Transparent
+[void](Add-Ctl $cardW32 $chkJunkOnly 224 10 170 22)
+$chkJunkOnly.Add_CheckedChanged({ Fill-Win32 })
+$lvW32 = New-ListView $cardW32 1 41 598 407 @('Phần mềm:185', 'Đánh giá:165', 'Đang chạy ngầm:160', 'Phiên bản:62')
 $lvW32.MultiSelect = $false
 $lvW32.ShowItemToolTips = $true
+$script:W32Apps = @()
+
 function Fill-Win32 {
     $lvW32.BeginUpdate(); $lvW32.Items.Clear()
-    $nJunk = 0
-    foreach ($a in (Get-Win32Apps)) {
-        $note = ''
-        foreach ($j in $Win32Junk) { if ($a.DisplayName -match $j[0]) { $note = $j[1]; break } }
-        $it = Add-LVRow $lvW32 @($a.DisplayName, $a.DisplayVersion, $note) $a
-        $it.ToolTipText = ('{0} - {1}' -f $a.DisplayName, $a.Publisher)
-        if ($note) { $it.ForeColor = $UI.Red; $nJunk++ }
+    foreach ($a in $script:W32Apps) {
+        if ($chkJunkOnly.Checked -and -not $a.Junk) { continue }
+        $danh = ''; if ($a.Junk) { $danh = $a.Junk.Label }
+        $run = @()
+        if ($a.Procs -gt 0) { $run += ('{0} tiến trình · {1} MB' -f $a.Procs, $a.MemMB) }
+        if ($a.Runs -gt 0 -or $a.Tasks -gt 0) { $run += 'tự chạy' }
+        if ($a.Svcs -gt 0) { $run += ('{0} dịch vụ' -f $a.Svcs) }
+        $it = Add-LVRow $lvW32 @($a.Name, $danh, ($run -join ' · '), $a.Version) $a
+        $it.ToolTipText = ('{0}{1}Hãng: {2}{1}Thư mục: {3}' -f $a.Name, "`r`n", $a.Publisher, $a.Dir)
+        if ($a.Junk) {
+            if ($a.Junk.Level -eq 'bad') { $it.ForeColor = $UI.Red } else { $it.ForeColor = $UI.Amber }
+        }
     }
     $lvW32.EndUpdate()
-    Write-Log ('Có {0} phần mềm, trong đó {1} phần mềm nghi rác / quảng cáo (màu đỏ).' -f $lvW32.Items.Count, $nJunk) 'OK'
 }
-[void](New-Button $cardW32 'Liệt kê' 300 6 80 28 { Fill-Win32 })
-[void](New-Button $cardW32 'Apps & features' 386 6 96 28 { Start-Process 'ms-settings:appsfeatures' })
-[void](New-Button $cardW32 'Gỡ phần mềm đang chọn' 14 502 200 30 {
-    if ($lvW32.SelectedItems.Count -eq 0) { Show-Info 'Hãy chọn 1 phần mềm trong danh sách.'; return }
+
+function Start-W32Scan {
+    $lvW32.Items.Clear()
+    Start-Bg -Script $JunkScan -ArgList @(, $JunkDefs) -Title 'quét phần mềm cài kèm và tiến trình chạy ngầm' -OnDone {
+        param($r)
+        $all = @($r)
+        $junk = @($all | Where-Object { $_.Junk } | Sort-Object @{ Expression = { $_.Junk.Level -ne 'bad' } }, @{ Expression = { -$_.MemMB } })
+        $rest = @($all | Where-Object { -not $_.Junk } | Sort-Object @{ Expression = { -$_.MemMB } }, Name)
+        $script:W32Apps = @($junk + $rest)
+        Fill-Win32
+        $mem = ($junk | Measure-Object -Property MemMB -Sum).Sum
+        if ($junk.Count -gt 0) { Write-Log ('Có {0} phần mềm rác / cài kèm (chữ đỏ, cam), đang chiếm khoảng {1} MB RAM.' -f $junk.Count, $mem) 'WARN' }
+        else { Write-Log ('Có {0} phần mềm, không thấy phần mềm rác nào trong danh sách đã biết.' -f $all.Count) 'OK' }
+    }
+}
+
+function Get-SelW32 {
+    if ($lvW32.SelectedItems.Count -eq 0) { Show-Info 'Hãy chọn 1 phần mềm trong danh sách.'; return $null }
+    return $lvW32.SelectedItems[0].Tag
+}
+
+$lblJunkHint = New-Label $cardW32 'Cách gỡ phần mềm khó gỡ: bấm 1 để chạy trình gỡ của phần mềm, xong bấm 2 để dọn sạch phần còn sót (tiến trình, dịch vụ, khởi động cùng Windows, thư mục).' 14 494 572 40 -Muted -Font $FontSmall
+$lblJunkHint.TextAlign = 'TopLeft'
+$lvW32.Add_SelectedIndexChanged({
+    if ($lvW32.SelectedItems.Count -eq 0) { return }
     $a = $lvW32.SelectedItems[0].Tag
-    if (-not (Confirm-Action ('Mở trình gỡ cài đặt của: {0}?' -f $a.DisplayName))) { return }
-    $u = [string]$a.UninstallString
+    if ($a.Junk -and $a.Junk.Hint) { $lblJunkHint.Text = $a.Junk.Hint; $lblJunkHint.ForeColor = $UI.Amber }
+    else { $lblJunkHint.Text = 'Bấm 1 để chạy trình gỡ của phần mềm, xong bấm 2 để dọn sạch phần còn sót (tiến trình, dịch vụ, khởi động cùng Windows, thư mục).'; $lblJunkHint.ForeColor = $UI.Muted }
+})
+
+[void](New-Button $cardW32 '1. Gỡ cài đặt' 14 456 130 32 {
+    $a = Get-SelW32; if (-not $a) { return }
+    if (-not (Confirm-Action ('Chạy trình gỡ cài đặt của: {0}?{1}Làm theo cửa sổ gỡ. Xong quay lại bấm "2. Dọn sạch tàn dư" để dọn phần còn sót.' -f $a.Name, "`r`n"))) { return }
+    $u = $a.Uninstall
     if ($u -match '(?i)msiexec(\.exe)?\s+/[IX]\s*(\{[0-9A-F\-]+\})') { $u = 'MsiExec.exe /X' + $Matches[2] }
-    Start-Process -FilePath 'cmd.exe' -ArgumentList ('/c "' + $u + '"') -WindowStyle Hidden
-    Write-Log ('Đã mở trình gỡ: {0}. Làm theo hướng dẫn trên cửa sổ gỡ cài đặt.' -f $a.DisplayName) 'OK'
+    $script:W32Uninstalling = $a.Name
+    Start-Bg -Script { param($u) $p = Start-Process -FilePath 'cmd.exe' -ArgumentList ('/c "' + $u + '"') -WindowStyle Hidden -PassThru; $p.WaitForExit(); Start-Sleep -Seconds 3 } -ArgList @($u) -Title ('gỡ cài đặt ' + $a.Name) -OnDone {
+        Write-Log ('Trình gỡ "{0}" đã đóng, đang quét lại...' -f $script:W32Uninstalling) 'OK'
+        Start-W32Scan
+    }
+} 'primary')
+
+[void](New-Button $cardW32 '2. Dọn sạch tàn dư' 150 456 150 32 {
+    $a = Get-SelW32; if (-not $a) { return }
+    $script:JunkApp = $a
+    Start-Bg -Script $JunkPlan -ArgList @(, $a) -Title ('tìm tàn dư của ' + $a.Name) -OnDone {
+        param($r)
+        $plan = @($r)[0]; $a = $script:JunkApp
+        $lines = New-Object System.Collections.ArrayList
+        foreach ($p in $plan.Procs) { [void]$lines.Add('Tắt tiến trình:      ' + $p.Name) }
+        foreach ($s in $plan.Svcs) { [void]$lines.Add('Xóa dịch vụ:         ' + $s.Name + '  (' + $s.Display + ')') }
+        foreach ($t in $plan.Tasks) { [void]$lines.Add('Xóa tác vụ hẹn giờ:  ' + $t.Path + $t.Name) }
+        foreach ($x in $plan.Runs) { [void]$lines.Add('Bỏ tự khởi động:     ' + $x.Name) }
+        foreach ($d in $plan.Dirs) { [void]$lines.Add('Cách ly thư mục:     ' + $d) }
+        foreach ($f in $plan.Files) { [void]$lines.Add('Cách ly lối tắt:     ' + $f) }
+        foreach ($k in $plan.Keys) { [void]$lines.Add('Xóa khỏi Apps & features (sao lưu .reg trước)') }
+        if ($lines.Count -eq 0) { Write-Log ('Không tìm thấy tàn dư nào của "{0}".' -f $a.Name) 'OK'; return }
+        if (Show-PlanDialog $a.Name $lines) {
+            $script:JunkPlanObj = $plan
+            Start-Bg -Script $JunkExec -ArgList @($plan, $BackupDir, (Get-Date -Format 'yyyyMMdd_HHmmss'), $a.Name) -Title ('dọn sạch ' + $a.Name) -OnDone {
+                param($r)
+                foreach ($l in $r) { $p = ([string]$l).Split('|', 2); Write-Log $p[1] $p[0] }
+                Write-Log 'Dọn xong. Thư mục đã chuyển vào vùng cách ly (bấm "Vùng cách ly" để xem, khôi phục được). Nên khởi động lại máy.' 'OK'
+                Start-W32Scan
+            }
+        }
+    }
 } 'danger')
-[void](New-Label $cardW32 'Dòng màu đỏ = nghi rác / quảng cáo' 222 504 260 26 -Muted -Font $FontSmall)
+[void](New-Button $cardW32 'Vùng cách ly' 306 456 110 32 {
+    $q = Join-Path $DataDir 'Quarantine'
+    if (-not (Test-Path $q)) { New-Item -ItemType Directory -Path $q -Force | Out-Null }
+    Start-Process explorer.exe $q
+})
+[void](New-Button $cardW32 'Xóa hẳn vùng cách ly' 422 456 164 32 {
+    $roots = @(Join-Path $DataDir 'Quarantine')
+    foreach ($dv in @([System.IO.DriveInfo]::GetDrives() | Where-Object { $_.DriveType -eq 'Fixed' -and $_.IsReady })) { $roots += (Join-Path $dv.RootDirectory.FullName 'PCToolkit_Quarantine') }
+    $roots = @($roots | Select-Object -Unique | Where-Object { Test-Path $_ })
+    if ($roots.Count -eq 0) { Show-Info 'Vùng cách ly đang trống.'; return }
+    $size = 0; foreach ($r in $roots) { $size += (Get-ChildItem -Path $r -Recurse -Force -ErrorAction SilentlyContinue | Measure-Object -Property Length -Sum).Sum }
+    if (-not (Confirm-Action ("XÓA VĨNH VIỄN toàn bộ vùng cách ly ({0:N0} MB)? Sau khi xóa sẽ KHÔNG khôi phục được các thư mục đã dọn.`r`n`r`n{1}" -f ($size / 1MB), ($roots -join "`r`n")))) { return }
+    foreach ($r in $roots) { try { Remove-Item -Path $r -Recurse -Force -ErrorAction Stop; Write-Log ('Đã xóa hẳn: ' + $r) 'OK' } catch { Write-Log ('Chưa xóa hết (file đang bị khóa, thử lại sau khi khởi động lại): ' + $r) 'WARN' } }
+})
+[void](New-Button $cardW32 'Quét lại' 400 6 80 28 { Start-W32Scan })
+[void](New-Button $cardW32 'Apps & features' 486 6 100 28 { Start-Process 'ms-settings:appsfeatures' })
+
+function Show-PlanDialog([string]$name, $lines) {
+    $d = New-Object System.Windows.Forms.Form
+    $d.Text = 'Dọn sạch tàn dư: ' + $name
+    $d.StartPosition = 'CenterParent'
+    $d.FormBorderStyle = 'FixedDialog'; $d.MaximizeBox = $false; $d.MinimizeBox = $false
+    $d.Font = $FontUI; $d.BackColor = $UI.Card
+    $d.ClientSize = New-Object System.Drawing.Size((S 720), (S 440))
+    $l1 = New-Label $d ('Tool sẽ làm các việc sau với "' + $name + '":') 16 12 690 22 -Bold
+    $tb = New-TextBox $d 16 40 688 290 (($lines -join "`r`n")) -Multi -ReadOnly
+    $tb.Font = $FontMono; $tb.ScrollBars = 'Both'; $tb.WordWrap = $false
+    $l2 = New-Label $d ('An toàn: thư mục được CHUYỂN vào vùng cách ly (không xóa ngay), dịch vụ / tác vụ / khởi động / mục Apps & features được sao lưu ra file .reg / .xml trong ' + $BackupDir + '. Chỉ bấm Dọn sạch khi đã chọn ĐÚNG phần mềm.') 16 336 688 48 -Muted -Font $FontSmall
+    $l2.TextAlign = 'TopLeft'
+    $ok = New-Button $d 'Dọn sạch' 470 392 110 34 { $this.FindForm().DialogResult = 'OK' } 'danger'
+    $no = New-Button $d 'Hủy' 594 392 110 34 { $this.FindForm().DialogResult = 'Cancel' }
+    $d.CancelButton = $no
+    $res = $d.ShowDialog($form)
+    $d.Dispose()
+    return ($res -eq 'OK')
+}
 
 function ConvertTo-Mask([int]$prefix) {
     $bits = ('1' * $prefix).PadRight(32, '0')
@@ -2755,33 +3076,47 @@ function Restart-Toolkit {
     $form.Close()
 }
 
+# Đọc qua GitHub API trước (không bị lưu đệm 5 phút), lỗi thì dùng link raw
 $UpdFetchInfo = {
-    param($url)
+    param($apiUrl, $rawUrl)
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $wc = New-Object System.Net.WebClient
-    $wc.Encoding = [System.Text.Encoding]::UTF8
-    $wc.Headers.Add('User-Agent', 'PCToolkit')
-    $wc.Headers.Add('Cache-Control', 'no-cache')
-    try { return (($wc.DownloadString($url + '?t=' + [DateTime]::UtcNow.Ticks)).TrimStart([char]0xFEFF) | ConvertFrom-Json) }
-    catch { return [pscustomobject]@{ Error = $_.Exception.Message } }
+    $err = ''
+    foreach ($u in @($apiUrl, $rawUrl)) {
+        try {
+            $wc = New-Object System.Net.WebClient
+            $wc.Encoding = [System.Text.Encoding]::UTF8
+            $wc.Headers.Add('User-Agent', 'PCToolkit')
+            $wc.Headers.Add('Cache-Control', 'no-cache')
+            if ($u -like '*api.github.com*') { $wc.Headers.Add('Accept', 'application/vnd.github.raw') }
+            $txt = $wc.DownloadString($u + '?ref=main&t=' + [DateTime]::UtcNow.Ticks)
+            $o = $txt.TrimStart([char]0xFEFF) | ConvertFrom-Json
+            if ($o.version) { return $o }
+        } catch { $err = $_.Exception.Message }
+    }
+    return [pscustomobject]@{ Error = $err }
 }
 
 $UpdDownload = {
-    param($url, $dest, $expect)
+    param($apiUrl, $rawUrl, $dest, $expect)
     [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    try {
-        $wc = New-Object System.Net.WebClient
-        $wc.Headers.Add('User-Agent', 'PCToolkit')
-        $bytes = $wc.DownloadData($url + '?t=' + [DateTime]::UtcNow.Ticks)
-        [System.IO.File]::WriteAllBytes($dest, $bytes)
-        $h = (Get-FileHash -Path $dest -Algorithm SHA256).Hash
-        return [pscustomobject]@{ Ok = ($h -eq ([string]$expect).ToUpper()); Hash = $h; Size = $bytes.Length; Error = '' }
-    } catch { return [pscustomobject]@{ Ok = $false; Hash = ''; Size = 0; Error = $_.Exception.Message } }
+    $err = ''; $h = ''; $size = 0
+    foreach ($u in @($apiUrl, $rawUrl)) {
+        try {
+            $wc = New-Object System.Net.WebClient
+            $wc.Headers.Add('User-Agent', 'PCToolkit')
+            if ($u -like '*api.github.com*') { $wc.Headers.Add('Accept', 'application/vnd.github.raw') }
+            $bytes = $wc.DownloadData($u + '?ref=main&t=' + [DateTime]::UtcNow.Ticks)
+            [System.IO.File]::WriteAllBytes($dest, $bytes)
+            $h = (Get-FileHash -Path $dest -Algorithm SHA256).Hash; $size = $bytes.Length
+            if ($h -eq ([string]$expect).ToUpper()) { return [pscustomobject]@{ Ok = $true; Hash = $h; Size = $size; Error = '' } }
+        } catch { $err = $_.Exception.Message }
+    }
+    return [pscustomobject]@{ Ok = $false; Hash = $h; Size = $size; Error = $err }
 }
 
 function Invoke-UpdateCheck {
     $script:UpdStatus.Text = 'Đang kiểm tra phiên bản mới trên GitHub...'
-    Start-Bg -Script $UpdFetchInfo -ArgList @($RepoRaw + 'version.json') -Title 'kiểm tra phiên bản mới' -OnDone {
+    Start-Bg -Script $UpdFetchInfo -ArgList @(($RepoApi + 'version.json'), ($RepoRaw + 'version.json')) -Title 'kiểm tra phiên bản mới' -OnDone {
         param($r)
         $info = @($r)[0]
         if (-not $info -or $info.Error) {
@@ -2801,11 +3136,11 @@ function Invoke-UpdateCheck {
         $script:UpdInfo = $info
         $script:UpdFile = Join-Path $DataDir 'PCToolkit_update.ps1'
         $file = 'PCToolkit.ps1'; if ($info.file) { $file = [string]$info.file }
-        Start-Bg -Script $UpdDownload -ArgList @(($RepoRaw + $file), $script:UpdFile, [string]$info.sha256) -Title ('tải phiên bản v{0}' -f $info.version) -OnDone {
+        Start-Bg -Script $UpdDownload -ArgList @(($RepoApi + $file), ($RepoRaw + $file), $script:UpdFile, [string]$info.sha256) -Title ('tải phiên bản v{0}' -f $info.version) -OnDone {
             param($r)
             $d = @($r)[0]
             if (-not $d.Ok) {
-                if ($d.Error) { Write-Log ('Tải bản cập nhật lỗi: ' + $d.Error) 'ERROR' }
+                if ($d.Error -and -not $d.Hash) { Write-Log ('Tải bản cập nhật lỗi: ' + $d.Error) 'ERROR' }
                 else { Write-Log ('Mã SHA-256 KHÔNG KHỚP ({0}) - đã hủy cập nhật để an toàn. Thử lại sau vài phút.' -f $d.Hash) 'ERROR' }
                 Remove-Item $script:UpdFile -Force -ErrorAction SilentlyContinue
                 $script:UpdStatus.Text = 'Cập nhật không thành công - xem nhật ký bên dưới.'

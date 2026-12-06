@@ -6,7 +6,7 @@
       1. (Tùy chọn) đổi số phiên bản + ngày cập nhật trong PCToolkit.ps1
       2. Tính mã SHA-256, ghi version.json + SHA256.txt, sửa số phiên bản trong README
       3. git add / commit / push lên GitHub
-    Sau khoảng 5 phút, mọi máy bấm "Kiểm tra cập nhật" trong tool sẽ nhận bản mới.
+    Các máy bấm "Kiểm tra cập nhật" trong tool sẽ nhận bản mới.
 
     Cách dùng (mở PowerShell trong thư mục repo, hoặc bấm đúp tools\Phat-Hanh-GitHub.bat):
       .\tools\Phat-Hanh-GitHub.ps1                       -> hỏi số phiên bản và ghi chú
@@ -55,11 +55,16 @@ $curDate = [regex]::Match($txt, "\`$AppDate\s*=\s*'([^']+)'").Groups[1].Value
 if (-not $curVer) { Fail 'Không đọc được $AppVersion trong PCToolkit.ps1' }
 
 $remoteVer = $null
-try {
-    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-    $wc = New-Object System.Net.WebClient; $wc.Encoding = [System.Text.Encoding]::UTF8
-    $remoteVer = (($wc.DownloadString($RawVer + '?t=' + [DateTime]::UtcNow.Ticks)).TrimStart([char]0xFEFF) | ConvertFrom-Json).version
-} catch {}
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+foreach ($u in @('https://api.github.com/repos/vuhuynhlytc-luotsong/WinToolkit/contents/version.json?ref=main', $RawVer)) {
+    try {
+        $wc = New-Object System.Net.WebClient; $wc.Encoding = [System.Text.Encoding]::UTF8
+        $wc.Headers.Add('User-Agent', 'PCToolkit')
+        if ($u -like '*api.github.com*') { $wc.Headers.Add('Accept', 'application/vnd.github.raw') }
+        $remoteVer = (($wc.DownloadString($u)).TrimStart([char]0xFEFF) | ConvertFrom-Json).version
+        if ($remoteVer) { break }
+    } catch {}
+}
 Say ('Phiên bản trong file: v{0} ({1})   |   Trên GitHub: v{2}' -f $curVer, $curDate, $(if ($remoteVer) { $remoteVer } else { 'chưa có' }))
 
 if (-not $Version) {
@@ -147,6 +152,6 @@ Run-Git push -u origin $Branch
 
 Say ''
 Say ('XONG! Đã phát hành v{0} lên GitHub.' -f $Version) 'Green'
-Say 'Sau khoảng 5 phút, các máy bấm "Kiểm tra cập nhật" trong tool sẽ nhận bản mới.' 'Green'
+Say 'Các máy bấm "Kiểm tra cập nhật" trong tool sẽ nhận bản mới (bản 2.4 trở lên: nhận ngay; bản cũ hơn: sau khoảng 5 phút).' 'Green'
 Say $RawVer 'DarkGray'
 if (-not $Yes) { Read-Host 'Bấm Enter để thoát' }
