@@ -1,9 +1,9 @@
 {
-    "version":  "2.4",
+    "version":  "2.5",
     "date":  "06/12/2026",
     "file":  "PCToolkit.ps1",
-    "sha256":  "4D3E812A69196CF989CF449CB15E51517296776386731F7C1659A5473CAC9556",
+    "sha256":  "E4CD4C39B2C37103379395A077B3D9F3F8E0BD546E172807BC32AFFC79FD7A9E",
     "notes":  [
-                  "Cập nhật phiên bản 2.4"
+                  "Cập nhật phiên bản 2.5"
               ]
 }
