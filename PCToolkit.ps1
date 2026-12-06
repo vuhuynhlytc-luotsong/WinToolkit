@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 <#
-    PC TOOLKIT KỸ THUẬT  -  v2.5  (cập nhật 06/12/2026)
+    PC TOOLKIT KỸ THUẬT  -  v2.6  (cập nhật 06/12/2026)
     https://github.com/vuhuynhlytc-luotsong/WinToolkit
     Tác giả: Huỳnh Vũ
 
@@ -65,7 +65,7 @@ if (-not $DebugMode) { try { [void][PCTK.Native]::ShowWindow([PCTK.Native]::GetC
 #  CẤU HÌNH CHUNG
 # ============================================================
 $AppName    = 'PC Toolkit Kỹ Thuật'
-$AppVersion = '2.5'
+$AppVersion = '2.6'
 $AppDate    = '06/12/2026'
 $AppAuthor  = 'Huỳnh Vũ'
 $RepoOwner  = 'vuhuynhlytc-luotsong'
@@ -748,11 +748,50 @@ $CollectInfo = {
         }
     } catch {}
 
-    # ---------- Ổ cứng (sức khỏe % theo SMART) ----------
+    # ---------- Ổ cứng: đọc thẳng SMART như CrystalDiskInfo ----------
     $DiskHealth = @{}
     try {
-        # Đọc SMART của ổ SATA (HDD / SSD SATA). Ổ NVMe dùng Get-StorageReliabilityCounter.
-        $smart = @{}
+        if (-not ('PctkNvme' -as [type])) {
+            Add-Type -ErrorAction SilentlyContinue -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+public static class PctkNvme {
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    static extern IntPtr CreateFile(string name, uint access, uint share, IntPtr sec, uint disp, uint flags, IntPtr tmpl);
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool DeviceIoControl(IntPtr h, uint code, byte[] inBuf, int inSize, byte[] outBuf, int outSize, out int ret, IntPtr ov);
+    [DllImport("kernel32.dll")]
+    static extern bool CloseHandle(IntPtr h);
+    // Đọc NVMe SMART / Health Information Log (log page 0x02) - giống CrystalDiskInfo
+    public static byte[] GetHealthLog(int drive) {
+        IntPtr h = CreateFile("\\\\.\\PhysicalDrive" + drive, 0xC0000000, 3, IntPtr.Zero, 3, 0, IntPtr.Zero);
+        if (h == IntPtr.Zero || h == new IntPtr(-1)) return null;
+        try {
+            int dataLen = 512; int size = 8 + 40 + dataLen;
+            byte[] buf = new byte[size];
+            BitConverter.GetBytes(50).CopyTo(buf, 0);      // StorageDeviceProtocolSpecificProperty
+            BitConverter.GetBytes(0).CopyTo(buf, 4);       // PropertyStandardQuery
+            BitConverter.GetBytes(3).CopyTo(buf, 8);       // ProtocolTypeNvme
+            BitConverter.GetBytes(2).CopyTo(buf, 12);      // NVMeDataTypeLogPage
+            BitConverter.GetBytes(2).CopyTo(buf, 16);      // SMART / Health log
+            BitConverter.GetBytes(0).CopyTo(buf, 20);
+            BitConverter.GetBytes(40).CopyTo(buf, 24);     // ProtocolDataOffset
+            BitConverter.GetBytes(dataLen).CopyTo(buf, 28);// ProtocolDataLength
+            byte[] outBuf = new byte[size]; int ret;
+            if (!DeviceIoControl(h, 0x002D1400, buf, size, outBuf, size, out ret, IntPtr.Zero)) return null;
+            int off = BitConverter.ToInt32(outBuf, 24);
+            if (off <= 0 || 8 + off + 192 > outBuf.Length) return null;
+            byte[] log = new byte[512];
+            Array.Copy(outBuf, 8 + off, log, 0, Math.Min(512, outBuf.Length - 8 - off));
+            return log;
+        } finally { CloseHandle(h); }
+    }
+}
+'@
+        }
+
+        # SMART của ổ SATA (HDD / SSD SATA): giá trị + ngưỡng nhà sản xuất
+        $smart = @{}; $thr = @{}
         try {
             $dd = @(Get-CimInstance Win32_DiskDrive -ErrorAction Stop)
             foreach ($f in @(Get-CimInstance -Namespace root\wmi -ClassName MSStorageDriver_FailurePredictData -ErrorAction Stop)) {
@@ -768,76 +807,108 @@ $CollectInfo = {
                     $attrs[$id] = [pscustomobject]@{ Cur = [int]$v[$i + 3]; Raw = $raw }
                 }
                 $smart[[string]$drv.Index] = $attrs
+                $smart['inst:' + $inst] = [string]$drv.Index
+            }
+            foreach ($f in @(Get-CimInstance -Namespace root\wmi -ClassName MSStorageDriver_FailurePredictThresholds -ErrorAction SilentlyContinue)) {
+                $inst = ([string]$f.InstanceName) -replace '_\d+$', ''
+                $idx = $smart['inst:' + $inst]; if ($null -eq $idx) { continue }
+                $v = [byte[]]$f.VendorSpecific
+                $t = @{}
+                for ($i = 2; $i + 12 -le $v.Length; $i += 12) { $id = [int]$v[$i]; if ($id -ne 0) { $t[$id] = [int]$v[$i + 1] } }
+                $thr[$idx] = $t
             }
         } catch {}
 
-        $hs = @{ 'Healthy' = 'TỐT'; 'Warning' = 'CẢNH BÁO'; 'Unhealthy' = 'HỎNG / NGUY HIỂM' }
+        function Fmt-Bytes([double]$b) {
+            # Đơn vị giống CrystalDiskInfo (1 GB = 1024^3 byte)
+            if ($b -ge 1TB) { return ('{0:N1} TB ({1:N0} GB)' -f ($b / 1TB), ($b / 1GB)) }
+            return ('{0:N0} GB' -f ($b / 1GB))
+        }
+
         foreach ($d in @(Get-PhysicalDisk | Sort-Object DeviceId)) {
             $key = [string]$d.DeviceId
-            $rc = $null; try { $rc = $d | Get-StorageReliabilityCounter -ErrorAction Stop } catch {}
-            $at = $smart[$key]
             $mt = [string]$d.MediaType; if ($mt -eq 'Unspecified') { $mt = '' }
-            $isHdd = ($mt -eq 'HDD')
+            $model = [string]$d.FriendlyName
+            $pctH = $null; $written = $null; $hours = $null; $cycles = $null; $temp = $null
+            $kind = 'ok'; $verdict = 'TỐT'; $notes = @(); $src = ''
 
-            # % sức khỏe còn lại
-            $pctH = $null; $src = ''
-            if ($rc -and $null -ne $rc.Wear) { $pctH = [Math]::Max(0, 100 - [int]$rc.Wear); $src = 'ổ tự báo % tuổi thọ đã dùng' }
-            elseif ($at -and -not $isHdd) {
-                foreach ($aid in @(231, 233, 202, 177, 169, 173)) {
-                    if ($at.ContainsKey($aid) -and $at[$aid].Cur -gt 0 -and $at[$aid].Cur -le 100) { $pctH = $at[$aid].Cur; $src = ('SMART mục {0:X2}' -f $aid); break }
+            $log = $null
+            if ([string]$d.BusType -eq 'NVMe') { try { $log = [PctkNvme]::GetHealthLog([int]$key) } catch {} }
+            if ($log) {
+                # ---- NVMe: chuẩn NVMe SMART/Health Log ----
+                $src = 'SMART NVMe'
+                $cw = [int]$log[0]; $spare = [int]$log[3]; $spareTh = [int]$log[4]; $used = [int]$log[5]
+                $pctH = [Math]::Max(0, 100 - $used)
+                $written = [double][BitConverter]::ToUInt64($log, 48) * 512000
+                $cycles = [BitConverter]::ToUInt64($log, 112)
+                $hours = [BitConverter]::ToUInt64($log, 128)
+                $media = [BitConverter]::ToUInt64($log, 160)
+                $k = [BitConverter]::ToUInt16($log, 1); if ($k -gt 273) { $temp = $k - 273 }
+                if ($spare -lt $spareTh) { $kind = 'warn'; $verdict = 'CẢNH BÁO'; $notes += ('vùng dự phòng còn {0}% (dưới ngưỡng {1}%)' -f $spare, $spareTh) }
+                if ($media -gt 0) { $kind = 'warn'; $verdict = 'CẢNH BÁO'; $notes += ('{0} lỗi dữ liệu' -f $media) }
+                if ($cw -ne 0) { $kind = 'bad'; $verdict = 'NGUY HIỂM'; $notes += 'ổ tự báo cảnh báo nghiêm trọng' }
+            } elseif ($smart.ContainsKey($key)) {
+                # ---- SATA: bảng thuộc tính SMART ----
+                $src = 'SMART SATA'
+                $at = $smart[$key]; $th = $thr[$key]
+                if (-not ($mt -eq 'HDD')) {
+                    foreach ($aid in @(231, 233, 202, 177, 169, 173)) {
+                        if ($at.ContainsKey($aid) -and $at[$aid].Cur -gt 0 -and $at[$aid].Cur -le 100) { $pctH = $at[$aid].Cur; break }
+                    }
                 }
-            }
-            # Sector lỗi (quan trọng với HDD)
-            $realloc = $null; $pend = $null; $unc = $null
-            if ($at) {
+                if ($at.ContainsKey(9)) { $hours = $at[9].Raw -band 0xFFFFFFFFL }
+                if ($at.ContainsKey(12)) { $cycles = $at[12].Raw }
+                if ($at.ContainsKey(194)) { $temp = $at[194].Raw -band 0xFF }
+                # Tổng dữ liệu đã ghi: mỗi hãng ghi một kiểu đơn vị
+                if ($at.ContainsKey(246) -and $model -match 'Crucial|Micron|^CT\d') { $written = [double]$at[246].Raw * 512 }
+                elseif ($at.ContainsKey(241)) {
+                    $r = [double]$at[241].Raw
+                    if ($model -match 'INTEL') { $written = $r * 32MB }
+                    elseif ($model -match 'Kingston|SandForce|SanDisk|ADATA|Transcend|Apacer|Lexar|Netac|Gloway|KingSpec|Colorful|Hikvision|Kingdian|Goldenfir') { $written = $r * 1GB }
+                    else { $written = $r * 512 }
+                }
+                $realloc = 0; $pend = 0; $unc = 0
                 if ($at.ContainsKey(5)) { $realloc = $at[5].Raw }
                 if ($at.ContainsKey(197)) { $pend = $at[197].Raw }
                 if ($at.ContainsKey(198)) { $unc = $at[198].Raw }
+                if ($realloc -gt 0 -or $pend -gt 0 -or $unc -gt 0) {
+                    $kind = 'warn'; $verdict = 'CẢNH BÁO'
+                    $notes += ('sector lỗi: đã thay {0}, chờ xử lý {1}, không sửa được {2}' -f $realloc, $pend, $unc)
+                }
+                if ($th) {
+                    foreach ($aid in $at.Keys) {
+                        if ($th.ContainsKey($aid) -and $th[$aid] -gt 0 -and $at[$aid].Cur -gt 0 -and $at[$aid].Cur -le $th[$aid]) {
+                            $kind = 'bad'; $verdict = 'NGUY HIỂM'; $notes += ('thuộc tính {0:X2} dưới ngưỡng nhà sản xuất' -f $aid)
+                        }
+                    }
+                }
+            } else {
+                # ---- Không đọc được SMART trực tiếp (RAID / USB): dùng số liệu của Windows ----
+                $src = 'Windows (ước tính)'
+                try {
+                    $rc = $d | Get-StorageReliabilityCounter -ErrorAction Stop
+                    if ($null -ne $rc.Wear) { $pctH = [Math]::Max(0, 100 - [int]$rc.Wear) }
+                    $hours = $rc.PowerOnHours; $temp = $rc.Temperature; $cycles = $rc.StartStopCycleCount
+                } catch {}
             }
-            $bad = 0; foreach ($x in @($realloc, $pend, $unc)) { if ($x) { $bad += $x } }
-
-            # Kết luận
-            $kind = 'ok'; $verdict = 'TỐT'
-            if ($null -ne $pctH) {
-                if ($pctH -lt 90) { $verdict = 'KHÁ' }
-                if ($pctH -lt 70) { $kind = 'warn'; $verdict = 'CẢNH BÁO' }
-                if ($pctH -lt 40) { $kind = 'bad'; $verdict = 'NÊN THAY' }
-            }
-            if ($bad -gt 0 -and $kind -eq 'ok') { $kind = 'warn'; $verdict = 'CẢNH BÁO' }
-            if (($pend -gt 0 -or $unc -gt 0) -or $bad -ge 50) { $kind = 'bad'; $verdict = 'NGUY HIỂM' }
-            if ([string]$d.HealthStatus -eq 'Warning' -and $kind -eq 'ok') { $kind = 'warn'; $verdict = 'CẢNH BÁO' }
+            if ($null -ne $pctH -and $pctH -le 10 -and $kind -eq 'ok') { $kind = 'warn'; $verdict = 'SẮP HẾT TUỔI THỌ' }
             if ([string]$d.HealthStatus -eq 'Unhealthy') { $kind = 'bad'; $verdict = 'HỎNG' }
 
-            $hText = ''
+            $hText = 'Sức khỏe: ' + $verdict
             if ($null -ne $pctH) { $hText = 'Sức khỏe: {0}% - {1}' -f $pctH, $verdict }
-            else { $hText = 'Sức khỏe: {0}' -f $verdict }
-            Add-R 'Ổ cứng' ('Ổ ' + $key) ('{0} | {1} {2} | {3} | {4}' -f $d.FriendlyName, $mt, $d.BusType, (Fmt-Size ([double]$d.Size)), $hText)
+            Add-R 'Ổ cứng' ('Ổ ' + $key) ('{0} | {1} {2} | {3} | {4}' -f $model, $mt, $d.BusType, (Fmt-Size ([double]$d.Size)), $hText)
+            $sm = @()
+            if ($null -ne $written -and $written -gt 0) { $sm += ('Tổng dữ liệu đã ghi: {0}' -f (Fmt-Bytes $written)) }
+            if ($null -ne $hours) { $sm += ('Số giờ chạy: {0:N0} giờ' -f [double]$hours) }
+            if ($null -ne $cycles) { $sm += ('Số lần bật/tắt: {0:N0} lần' -f [double]$cycles) }
+            if ($sm.Count -gt 0) { Add-R 'Ổ cứng' ('   Ổ {0} - SMART' -f $key) ($sm -join ' | ') }
+            $ex = @()
+            if ($temp) { $ex += ('Nhiệt độ {0}°C' -f $temp) }
+            foreach ($n in $notes) { $ex += $n }
+            $ex += ('nguồn: ' + $src)
+            Add-R 'Ổ cứng' ('   Ổ {0} - chi tiết' -f $key) ($ex -join ' | ')
 
-            if ($null -ne $pctH) {
-                Add-R 'Ổ cứng' ('   Ổ {0} - tuổi thọ' -f $key) ('Còn {0}% (đã dùng {1}%) - nguồn: {2}' -f $pctH, (100 - $pctH), $src)
-            } elseif ($isHdd) {
-                Add-R 'Ổ cứng' ('   Ổ {0} - tuổi thọ' -f $key) 'Ổ cơ (HDD) không có chỉ số %, đánh giá theo số sector lỗi bên dưới'
-            }
-            if ($null -ne $realloc -or $null -ne $pend -or $null -ne $unc) {
-                $sv = 'Sector đã thay thế: {0} | đang chờ xử lý: {1} | không sửa được: {2}' -f [long]$realloc, [long]$pend, [long]$unc
-                if ($bad -gt 0) { $sv += '  <- CẢNH BÁO: nên sao lưu dữ liệu' }
-                Add-R 'Ổ cứng' ('   Ổ {0} - sector lỗi' -f $key) $sv
-            }
-            $parts = @()
-            $temp = $null; if ($rc -and $rc.Temperature) { $temp = $rc.Temperature } elseif ($at -and $at.ContainsKey(194)) { $temp = $at[194].Raw -band 0xFF }
-            if ($temp) {
-                $t = 'Nhiệt độ {0}°C' -f $temp
-                if ($rc -and $rc.TemperatureMax -and $rc.TemperatureMax -gt $temp) { $t += (' (cao nhất {0}°C)' -f $rc.TemperatureMax) }
-                if ($temp -ge 60) { $t += ' - NÓNG' }
-                $parts += $t
-            }
-            $hours = $null; if ($rc -and $rc.PowerOnHours) { $hours = $rc.PowerOnHours } elseif ($at -and $at.ContainsKey(9)) { $hours = $at[9].Raw -band 0xFFFFFFFFL }
-            if ($hours) { $parts += ('Đã chạy {0:N0} giờ (~{1:N0} ngày)' -f $hours, ($hours / 24)) }
-            if ($at -and $at.ContainsKey(12)) { $parts += ('Bật/tắt {0:N0} lần' -f $at[12].Raw) } elseif ($rc -and $rc.StartStopCycleCount) { $parts += ('Bật/tắt {0:N0} lần' -f $rc.StartStopCycleCount) }
-            if ($rc -and $rc.ReadErrorsUncorrected) { $parts += ('Lỗi đọc không sửa được: {0}' -f $rc.ReadErrorsUncorrected) }
-            if ($parts.Count -gt 0) { Add-R 'Ổ cứng' ('   Ổ {0} - chi tiết' -f $key) ($parts -join ' | ') }
-
-            $DiskHealth[$key] = [pscustomobject]@{ Pct = $pctH; Kind = $kind; Verdict = $verdict; Bad = $bad; Temp = $temp }
+            $DiskHealth[$key] = [pscustomobject]@{ Pct = $pctH; Kind = $kind; Verdict = $verdict; Written = $written; Hours = $hours; Temp = $temp }
         }
         foreach ($v in @(Get-Volume | Where-Object { $_.DriveLetter -and $_.Size -gt 0 } | Sort-Object DriveLetter)) {
             $pct = ($v.Size - $v.SizeRemaining) / $v.Size * 100
@@ -977,11 +1048,11 @@ $CollectInfo = {
         $rank = @{ ok = 0; warn = 1; bad = 2 }
         $worstH = $h
         foreach ($k2 in $DiskHealth.Keys) { $x = $DiskHealth[$k2]; if (-not $worstH -or $rank[$x.Kind] -gt $rank[$worstH.Kind]) { $worstH = $x } }
-        if (-not $h) { $h = [pscustomobject]@{ Pct = $null; Kind = 'ok'; Verdict = 'TỐT'; Bad = 0; Temp = $null } }
+        if (-not $h) { $h = [pscustomobject]@{ Pct = $null; Kind = 'ok'; Verdict = 'TỐT'; Written = $null; Hours = $null; Temp = $null } }
         $sub = ''
         if ($null -ne $h.Pct) { $sub = 'Sức khỏe {0}%' -f $h.Pct } else { $sub = 'Sức khỏe ' + $h.Verdict.ToLower() }
-        if ($h.Bad -gt 0) { $sub += (' · {0} sector lỗi' -f $h.Bad) }
-        if ($h.Temp) { $sub += (' · {0}°C' -f $h.Temp) }
+        if ($h.Written -gt 0) { if ($h.Written -ge 1TB) { $sub += (' · đã ghi {0:N1} TB' -f ($h.Written / 1TB)) } else { $sub += (' · đã ghi {0:N0} GB' -f ($h.Written / 1GB)) } }
+        if ($null -ne $h.Hours) { $sub += (' · {0:N0} giờ' -f [double]$h.Hours) }
         $sub += $free
         $kind = $h.Kind; $bd = $h.Verdict
         if ($worstH -and $rank[$worstH.Kind] -gt $rank[$kind]) { $kind = $worstH.Kind; $bd = 'XEM Ổ KHÁC' }
