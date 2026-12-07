@@ -1,9 +1,9 @@
 {
-    "version":  "2.6",
-    "date":  "06/12/2026",
+    "version":  "2.7",
+    "date":  "07/12/2026",
     "file":  "PCToolkit.ps1",
-    "sha256":  "B241121C8B888E7BBF339FF9E7DC90BA33013DB2AF09114300B76CBEC0AC5E1D",
+    "sha256":  "E4F2513F1766969AA679650A90D83C26FD94EC28BDDC4089053A209FDFC8FB8C",
     "notes":  [
-                  "Cập nhật phiên bản 2.6"
+                  "Thêm giấy phép, bỏ phiếu A4, khóa thư mục dữ liệu, chữ trung tính"
               ]
 }

@@ -1,47 +1,31 @@
-﻿PC TOOLKIT KỸ THUẬT v2.2 - cập nhật 05/12/2026
-Tác giả: Huỳnh Vũ
+﻿PC TOOLKIT KỸ THUẬT - HƯỚNG DẪN NHANH
+Tác giả: Huỳnh Vũ - Bản quyền (c) 2026 Huỳnh Vũ. Bảo lưu mọi quyền.
+Trang chính thức: https://github.com/vuhuynhlytc-luotsong/WinToolkit
+
+MIỄN TRỪ TRÁCH NHIỆM
+  Phần mềm miễn phí, cung cấp NGUYÊN TRẠNG, không bảo hành. Tool thay đổi hệ thống
+  (registry, mạng, tường lửa, máy in, driver, gỡ phần mềm). Người dùng tự chịu trách
+  nhiệm và nên sao lưu dữ liệu quan trọng trước. Xem đầy đủ trong file LICENSE.
 
 CÁCH CHẠY
-  1. Tải từ https://github.com/vuhuynhlytc-luotsong/WinToolkit rồi giải nén cả thư mục.
+  1. Giải nén cả thư mục.
   2. Bấm đúp "Chay-PCToolkit.bat", rồi bấm "Yes" khi Windows hỏi quyền Administrator.
-  3. Nếu không thấy cửa sổ nào hiện lên, chạy "Chay-Che-Do-Kiem-Loi.bat" để xem lỗi.
+  3. Lần đầu: đọc giấy phép, tick đồng ý để tiếp tục.
+  4. Không thấy cửa sổ nào hiện lên: chạy "Chay-Che-Do-Kiem-Loi.bat" để xem lỗi.
   Yêu cầu: Windows 10/11 (PowerShell 5.1 có sẵn). Không cần cài thêm gì.
 
 CÁC MỤC (menu bên trái)
-  1. Kiểm tra máy  : 4 ô tóm tắt CPU / RAM / Ổ cứng / Pin, thông tin chi tiết, bản quyền Windows/Office,
-                     TPM/Secure Boot, diệt virus. Điền thông tin khách rồi IN PHIẾU KỸ THUẬT A4 (1 trang).
+  1. Kiểm tra máy  : CPU / RAM / Ổ cứng (% sức khỏe, dữ liệu đã ghi, giờ chạy) / Pin,
+                     thông tin chi tiết, bản quyền Windows/Office, TPM/Secure Boot.
   2. Test thiết bị : bàn phím, chuột, màn hình, loa trái/phải, micro, webcam, USB, Wifi, pin.
-  3. Driver        : thiết bị lỗi/thiếu driver, tìm và cài driver qua Windows Update, sao lưu driver.
-  4. Gỡ app rác    : gỡ app Store cài sẵn (danh sách đã biết), chặn Windows tự cài lại, gỡ phần mềm Win32.
-  5. Mạng & IP     : đổi IP tĩnh/DHCP (tự kiểm tra lại sau khi đổi), DNS nhanh, HOÀN TÁC, quét LAN,
-                     xem mật khẩu Wifi, sửa nhanh mạng.
-  6. Máy in        : sửa lỗi 0x0000011b, 0x00000709, 0x00000bcb, bật chia sẻ, thêm máy in qua
-                     Local Port (khuyên dùng) hoặc IP, xóa lệnh in kẹt, hoàn tác.
-  7. Tường lửa     : bật/tắt theo loại mạng, cho phép nhanh chia sẻ/RDP/Ping, mở cổng, chặn phần mềm.
-  8. An toàn       : thông tin tác giả, so sánh SHA-256, kiểm SHA-256 file bất kỳ.
+  3. Driver        : thiết bị lỗi/thiếu driver, cài driver qua Windows Update, sao lưu driver.
+  4. Gỡ ứng dụng   : gỡ app cài sẵn, phần mềm thường cài kèm, dọn phần còn sót (có cách ly).
+  5. Mạng & IP     : đổi IP/DNS có hoàn tác, quét LAN, xem mật khẩu Wifi, sửa nhanh mạng.
+  6. Máy in        : sửa lỗi 0x0000011b, 0x00000709, 0x00000bcb, chia sẻ, thêm máy in.
+  7. Tường lửa     : bật/tắt, cho phép nhanh chia sẻ/RDP/Ping, mở cổng, chặn phần mềm.
+  8. An toàn       : giấy phép, SHA-256, kiểm tra cập nhật, quay lại bản trước.
 
-CẬP NHẬT
-  - Bấm "Kiểm tra cập nhật" để tải bản mới từ GitHub (kiểm SHA-256, tự sao lưu bản cũ).
-
-THAY ĐỔI SO VỚI BẢN 1
-  - Giao diện mới: menu trái, ô tóm tắt, thẻ (card), nhật ký và thanh trạng thái.
-  - Mở tool không còn bị đơ (máy in, tường lửa đọc chạy nền).
-  - Hiển thị nét trên màn hình tỷ lệ 125% / 150%.
-  - Đặt IP tĩnh: tự kiểm tra lại, có cách dự phòng, thất bại thì hỏi khôi phục cấu hình cũ.
-  - Mật khẩu Wifi đọc được trên Windows tiếng Việt.
-  - Ô dải IP quét LAN không bị ghi đè khi đã tự sửa.
-  - Remote Desktop: tắt thì trả registry như cũ.
-  - Phiếu A4 gọn 1 trang, có tên tác giả và ngày cập nhật.
-  - Trạng thái các nút sửa lỗi máy in đọc trực tiếp từ registry ("Đã áp dụng" / "Chưa").
-
-KIỂM CHỨNG AN TOÀN
-  - Tool là file chữ, mở PCToolkit.ps1 bằng Notepad để đọc toàn bộ mã nguồn.
-  - Chỉ kết nối Internet khi bấm "Kiểm tra cập nhật" hoặc "Tìm driver". Không gửi dữ liệu, không chạy ngầm.
-  - Sao lưu: C:\ProgramData\PCToolkit\Backup  ·  Nhật ký: ...\Logs  ·  Phiếu: ...\Reports
-
-  Mã SHA-256 của PCToolkit.ps1:
-    2E75368F95FB0AAB55205E5F49C08410D9CAC782186C0E7FBA5DC1B09638ADE0
-
-  Tự kiểm tra:  Get-FileHash .\PCToolkit.ps1 -Algorithm SHA256
-  hoặc CMD:     certutil -hashfile PCToolkit.ps1 SHA256
-  Mã KHÔNG trùng = file đã bị sửa, đừng dùng.
+KIỂM CHỨNG FILE NGUYÊN BẢN
+  Mở PowerShell trong thư mục tool, gõ:  Get-FileHash .\PCToolkit.ps1 -Algorithm SHA256
+  So với mã trong file SHA256.txt trên trang GitHub. Không trùng = file đã bị sửa, đừng dùng.
+  Chỉ tải tool từ trang GitHub chính thức.

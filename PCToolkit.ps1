@@ -1,11 +1,12 @@
 ﻿#Requires -Version 5.1
 <#
-    PC TOOLKIT KỸ THUẬT  -  v2.6  (cập nhật 06/12/2026)
+    PC TOOLKIT KỸ THUẬT  -  v2.7  (cập nhật 07/12/2026)
     https://github.com/vuhuynhlytc-luotsong/WinToolkit
-    Tác giả: Huỳnh Vũ
+    Tác giả: Huỳnh Vũ - Bản quyền (c) 2026 Huỳnh Vũ. Bảo lưu mọi quyền.
+    Giấy phép: xem file LICENSE. Phần mềm cung cấp NGUYÊN TRẠNG, không bảo hành.
 
     Bộ công cụ cho kỹ thuật viên: kiểm tra máy, test thiết bị, driver,
-    gỡ ứng dụng rác, mạng/IP, máy in LAN, tường lửa.
+    gỡ ứng dụng, mạng/IP, máy in LAN, tường lửa.
 
     - Mã nguồn dạng văn bản, đọc được toàn bộ bằng Notepad.
     - Chỉ kết nối Internet khi bạn bấm "Kiểm tra cập nhật" (GitHub) hoặc "Tìm driver" (Windows Update).
@@ -65,8 +66,8 @@ if (-not $DebugMode) { try { [void][PCTK.Native]::ShowWindow([PCTK.Native]::GetC
 #  CẤU HÌNH CHUNG
 # ============================================================
 $AppName    = 'PC Toolkit Kỹ Thuật'
-$AppVersion = '2.6'
-$AppDate    = '06/12/2026'
+$AppVersion = '2.7'
+$AppDate    = '07/12/2026'
 $AppAuthor  = 'Huỳnh Vũ'
 $RepoOwner  = 'vuhuynhlytc-luotsong'
 $RepoName   = 'WinToolkit'
@@ -81,6 +82,8 @@ $LogDir     = Join-Path $DataDir 'Logs'
 foreach ($d in @($DataDir, $BackupDir, $ReportDir, $LogDir)) {
     if (-not (Test-Path $d)) { New-Item -ItemType Directory -Path $d -Force | Out-Null }
 }
+# Chỉ Administrator và SYSTEM được đọc/ghi thư mục dữ liệu (sao lưu, nhật ký, vùng cách ly)
+try { & icacls.exe $DataDir /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' /C /Q 2>&1 | Out-Null } catch {}
 $LogFile       = Join-Path $LogDir ('log_{0}.txt' -f (Get-Date -Format 'yyyyMMdd'))
 $SettingsFile  = Join-Path $DataDir 'settings.json'
 $RegBackupFile = Join-Path $BackupDir 'registry-changes.json'
@@ -423,14 +426,104 @@ function Restore-RegBackup([string]$Tag) {
 # ============================================================
 #  CÀI ĐẶT (tên cửa hàng, KTV...)
 # ============================================================
-$script:Settings = [pscustomobject]@{ ShopName = ''; ShopPhone = ''; Technician = '' }
+$script:Settings = [pscustomobject]@{ TermsAccepted = '' }
 if (Test-Path $SettingsFile) {
     try {
         $tmp = Get-Content -Path $SettingsFile -Raw -Encoding UTF8 | ConvertFrom-Json
-        foreach ($p in 'ShopName', 'ShopPhone', 'Technician') { if ($tmp.$p) { $script:Settings.$p = [string]$tmp.$p } }
+        if ($tmp.TermsAccepted) { $script:Settings.TermsAccepted = [string]$tmp.TermsAccepted }
     } catch {}
 }
 function Save-Settings { $script:Settings | ConvertTo-Json | Set-Content -Path $SettingsFile -Encoding UTF8 }
+
+# ============================================================
+#  GIẤY PHÉP & MIỄN TRỪ TRÁCH NHIỆM
+# ============================================================
+$TermsVersion = '1'
+$LicenseText = @'
+PC TOOLKIT KỸ THUẬT - GIẤY PHÉP SỬ DỤNG
+Bản quyền (c) 2026 Huỳnh Vũ. Bảo lưu mọi quyền.
+Kho chính thức: https://github.com/vuhuynhlytc-luotsong/WinToolkit
+
+Phần mềm "PC Toolkit Kỹ Thuật" (sau đây gọi là "Phần mềm") được tác giả Huỳnh Vũ
+cung cấp MIỄN PHÍ theo các điều khoản dưới đây. Khi tải về, sao chép hoặc sử dụng
+Phần mềm, bạn đồng ý với toàn bộ các điều khoản này.
+
+1. BẠN ĐƯỢC PHÉP
+   a) Sử dụng Phần mềm miễn phí, cho mục đích cá nhân hoặc trong công việc
+      (kể cả khi sửa chữa, bảo trì máy tính cho khách hàng).
+   b) Xem toàn bộ mã nguồn để kiểm tra tính an toàn.
+   c) Chia sẻ đường link kho chính thức ở trên.
+   d) Chia sẻ lại bản gốc NGUYÊN VẸN (không chỉnh sửa bất kỳ file nào),
+      miễn phí, và phải kèm theo file LICENSE này.
+   e) Tự chỉnh sửa Phần mềm để dùng riêng trong nội bộ, KHÔNG được phát tán
+      bản đã chỉnh sửa.
+
+2. BẠN KHÔNG ĐƯỢC
+   a) Phát hành, đăng tải, chia sẻ bản đã chỉnh sửa của Phần mềm.
+   b) Bán, cho thuê, thu phí tải về, hoặc đóng gói Phần mềm vào sản phẩm khác.
+   c) Xóa, sửa thông tin tác giả, tên Phần mềm, giấy phép này.
+   d) Phát hành phần mềm khác dưới tên "PC Toolkit Kỹ Thuật" hoặc mạo danh tác giả.
+   e) Chèn thêm mã, file hoặc chương trình khác vào Phần mềm rồi phát tán.
+   f) Dùng Phần mềm để truy cập, thay đổi máy tính mà không được chủ máy cho phép.
+
+3. MIỄN TRỪ TRÁCH NHIỆM
+   Phần mềm được cung cấp "NGUYÊN TRẠNG" (AS IS), KHÔNG KÈM BẤT KỲ BẢO HÀNH NÀO,
+   dù rõ ràng hay ngụ ý, bao gồm nhưng không giới hạn ở bảo đảm về tính phù hợp
+   cho một mục đích cụ thể. Phần mềm thực hiện các thay đổi hệ thống (registry,
+   cấu hình mạng, tường lửa, máy in, driver, gỡ phần mềm). Người sử dụng tự chịu
+   trách nhiệm về việc sử dụng Phần mềm và nên sao lưu dữ liệu quan trọng trước
+   khi thực hiện thay đổi. Trong mọi trường hợp, tác giả không chịu trách nhiệm
+   về bất kỳ mất mát dữ liệu, hư hỏng, gián đoạn hoặc thiệt hại nào, trực tiếp
+   hay gián tiếp, phát sinh từ việc sử dụng hoặc không thể sử dụng Phần mềm.
+
+4. PHẦN MỀM VÀ NHÃN HIỆU CỦA BÊN THỨ BA
+   Tên các sản phẩm, công ty (Microsoft, Windows và các phần mềm khác) thuộc về
+   chủ sở hữu tương ứng và chỉ được nhắc đến để nhận diện. Các ghi chú như
+   "thường cài kèm", "dùng thử", "bị xếp loại PUP" trong Phần mềm chỉ mang tính
+   tham khảo cho kỹ thuật viên, không phải đánh giá chính thức về sản phẩm đó.
+
+5. CHẤM DỨT
+   Nếu vi phạm bất kỳ điều khoản nào ở trên, quyền sử dụng Phần mềm của bạn tự
+   động chấm dứt, và bạn phải xóa toàn bộ bản sao Phần mềm.
+
+6. NGÔN NGỮ
+   Giấy phép này có bản tiếng Việt và tiếng Anh. Khi có khác biệt, bản tiếng
+   Việt được ưu tiên áp dụng.
+
+Liên hệ tác giả: https://github.com/vuhuynhlytc-luotsong/WinToolkit
+'@
+
+function Show-Terms([switch]$FirstRun) {
+    $d = New-Object System.Windows.Forms.Form
+    $d.Text = 'Giấy phép sử dụng và miễn trừ trách nhiệm - ' + $AppName
+    $d.StartPosition = 'CenterScreen'
+    $d.FormBorderStyle = 'FixedDialog'; $d.MaximizeBox = $false; $d.MinimizeBox = $false
+    $d.Font = $FontUI; $d.BackColor = [System.Drawing.Color]::White
+    $d.ClientSize = New-Object System.Drawing.Size((S 760), (S 560))
+    try { $d.Icon = [System.Drawing.Icon]::ExtractAssociatedIcon((Join-Path $env:SystemRoot 'System32\msinfo32.exe')) } catch {}
+    $t1 = New-Label $d 'Vui lòng đọc kỹ trước khi sử dụng' 18 12 720 26 -Font (New-Object System.Drawing.Font('Segoe UI', 12, [System.Drawing.FontStyle]::Bold))
+    $tb = New-TextBox $d 18 44 724 410 ($LicenseText -replace "`r?`n", "`r`n") -Multi -ReadOnly
+    $tb.BackColor = [System.Drawing.Color]::White
+    $tb.Select(0, 0)
+    if ($FirstRun) {
+        $ck = New-Object System.Windows.Forms.CheckBox
+        $ck.Text = 'Tôi đã đọc, hiểu và đồng ý với giấy phép và miễn trừ trách nhiệm ở trên'
+        [void](Add-Ctl $d $ck 18 464 724 26)
+        $ok = New-Button $d 'Đồng ý và tiếp tục' 476 504 150 36 { $this.FindForm().DialogResult = 'OK' } 'primary'
+        $ok.Enabled = $false
+        $ck.Tag = $ok
+        $ck.Add_CheckedChanged({ $this.Tag.Enabled = $this.Checked })
+        $no = New-Button $d 'Thoát' 636 504 106 36 { $this.FindForm().DialogResult = 'Cancel' }
+        $d.CancelButton = $no
+        $res = $d.ShowDialog()
+    } else {
+        $cl = New-Button $d 'Đóng' 636 504 106 36 { $this.FindForm().DialogResult = 'OK' } 'primary'
+        $d.CancelButton = $cl
+        $res = $d.ShowDialog($form)
+    }
+    $d.Dispose()
+    return ($res -eq 'OK')
+}
 
 # ============================================================
 #  CỬA SỔ CHÍNH: thanh tiêu đề - menu trái - nội dung - nhật ký - thanh trạng thái
@@ -1367,7 +1460,7 @@ function Start-MicTest {
 # ============================================================
 #  TRANG 1: KIỂM TRA MÁY
 # ============================================================
-$pgCheck = New-Page 'check' 'Kiểm tra máy' 0xE9D9 'Cấu hình, sức khỏe phần cứng, bản quyền - in phiếu kỹ thuật A4 cho khách'
+$pgCheck = New-Page 'check' 'Kiểm tra máy' 0xE9D9 'Cấu hình, sức khỏe phần cứng, bản quyền Windows / Office'
 
 function Open-BatteryReport {
     $f = Join-Path $ReportDir ('battery_{0}.html' -f (Get-Date -Format 'yyyyMMdd_HHmmss'))
@@ -1407,8 +1500,8 @@ function Set-Kpi($k) {
     $tip.SetToolTip($t.Main, $k.Main); $tip.SetToolTip($t.Sub, $k.Sub)
 }
 
-$cardInfo = New-Card $pgCheck 20 184 590 432 'Thông tin chi tiết'
-$lvInfo = New-ListView $cardInfo 1 41 588 389 @('Mục:190', 'Thông tin:375')
+$cardInfo = New-Card $pgCheck 20 184 992 432 'Thông tin chi tiết'
+$lvInfo = New-ListView $cardInfo 1 41 990 389 @('Mục:250', 'Thông tin:715')
 
 function Start-InfoScan {
     $lvInfo.Items.Clear(); $lvInfo.Groups.Clear()
@@ -1448,116 +1541,16 @@ New-HeaderButtons $pgCheck @(
     })
 )
 
-# Phiếu kỹ thuật A4
-$cardRpt = New-Card $pgCheck 622 184 390 432 'Phiếu kỹ thuật A4'
 function New-Field($parent, [string]$label, $x, $y, $w, [string]$text = '', [int]$h = 26) {
     [void](New-Label $parent $label $x $y $w 18 -Muted -Font $FontSmall)
     if ($h -gt 26) { return (New-TextBox $parent $x ($y + 19) $w $h $text -Multi) }
     return (New-TextBox $parent $x ($y + 19) $w $h $text)
 }
-$tbShop  = New-Field $cardRpt 'Cửa hàng' 14 48 176 $script:Settings.ShopName
-$tbShopP = New-Field $cardRpt 'SĐT cửa hàng' 200 48 176 $script:Settings.ShopPhone
-$tbCus   = New-Field $cardRpt 'Khách hàng' 14 98 176
-$tbCusP  = New-Field $cardRpt 'SĐT khách' 200 98 176
-$tbIssue = New-Field $cardRpt 'Tình trạng / yêu cầu' 14 148 362 '' 44
-$tbDone  = New-Field $cardRpt 'Đã xử lý / kết luận' 14 216 362 '' 44
-$tbTech  = New-Field $cardRpt 'Kỹ thuật viên' 14 284 176 $script:Settings.Technician
-$tbWarr  = New-Field $cardRpt 'Bảo hành' 200 284 176
-
-function Build-ReportHtml {
-    $now = Get-Date
-    $sb = New-Object System.Text.StringBuilder
-    $css = @'
-@page { size: A4; margin: 8mm 10mm; }
-* { box-sizing: border-box; }
-body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.5px; color: #111; margin: 0; }
-.head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #000; padding-bottom: 4px; }
-.shop { font-size: 14px; font-weight: 700; text-transform: uppercase; }
-h1 { text-align: center; font-size: 16px; margin: 6px 0 1px; letter-spacing: .4px; }
-.sub { text-align: center; font-size: 10px; margin-bottom: 5px; color: #333; }
-table { width: 100%; border-collapse: collapse; margin-bottom: 5px; }
-td, th { border: 1px solid #999; padding: 1px 5px; vertical-align: top; }
-th { background: #e9e9e9; text-align: left; }
-.grp td { background: #f1f1f1; font-weight: 700; }
-.k { width: 34%; color: #333; }
-.cols { display: flex; gap: 6px; }
-.cols > div { flex: 1; }
-.cols td { font-size: 9.5px; }
-.box { border: 1px solid #999; min-height: 28px; padding: 2px 6px; margin-bottom: 5px; white-space: pre-wrap; }
-.lbl { font-weight: 700; margin: 3px 0 1px; }
-.ok { color: #0a7a2f; font-weight: 700; } .bad { color: #c00; font-weight: 700; }
-.sign { display: flex; justify-content: space-around; margin-top: 8px; text-align: center; page-break-inside: avoid; }
-.sign div { width: 40%; height: 70px; }
-.foot { font-size: 8.5px; color: #666; text-align: center; margin-top: 2px; }
-.noprint { text-align: center; margin: 10px; }
-.noprint button { font-size: 14px; padding: 6px 18px; }
-@media print { .noprint { display: none; } }
-'@
-    [void]$sb.AppendLine('<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Phieu ky thuat ' + (HE $env:COMPUTERNAME) + '</title><style>' + $css + '</style></head><body>')
-    [void]$sb.AppendLine('<div class="noprint"><button onclick="window.print()">In phiếu (Ctrl+P)</button></div>')
-    $shop = $tbShop.Text.Trim(); if (-not $shop) { $shop = 'PHIẾU KỸ THUẬT' }
-    [void]$sb.AppendLine('<div class="head"><div><div class="shop">' + (HE $shop) + '</div><div>' + (HE $tbShopP.Text) + '</div></div><div style="text-align:right">Số phiếu: <b>' + $now.ToString('yyyyMMdd-HHmm') + '</b><br>Ngày: ' + $now.ToString('dd/MM/yyyy HH:mm') + '</div></div>')
-    $model = $script:InfoRows | Where-Object { $_.Name -eq 'Hãng / Model' } | Select-Object -First 1
-    $modelTxt = ''; if ($model) { $modelTxt = ' · ' + $model.Value }
-    [void]$sb.AppendLine('<h1>PHIẾU KIỂM TRA KỸ THUẬT MÁY TÍNH</h1><div class="sub">Máy: <b>' + (HE $env:COMPUTERNAME) + '</b>' + (HE $modelTxt) + '</div>')
-    [void]$sb.AppendLine('<table><tr><td class="k" style="width:18%">Khách hàng</td><td>' + (HE $tbCus.Text) + '</td><td class="k" style="width:15%">Số điện thoại</td><td style="width:22%">' + (HE $tbCusP.Text) + '</td></tr></table>')
-    [void]$sb.AppendLine('<div class="lbl">Tình trạng / yêu cầu của khách</div><div class="box">' + (HE $tbIssue.Text) + '</div>')
-
-    # Chỉ in nhóm quan trọng để vừa 1 trang A4
-    $printRows = @($script:InfoRows | Where-Object { $_.Group -ne 'Mạng' -and $_.Name -notmatch 'Đã chạy liên tục|Domain / Workgroup|Tải hiện tại|Ngày cài Windows' })
-    if ($printRows.Count -gt 0) {
-        [void]$sb.AppendLine('<div class="lbl">Cấu hình và tình trạng phần cứng</div><div class="cols">')
-        $groups = New-Object System.Collections.ArrayList
-        foreach ($r in $printRows) { if (-not ($groups -contains $r.Group)) { [void]$groups.Add($r.Group) } }
-        $col = @((New-Object System.Text.StringBuilder), (New-Object System.Text.StringBuilder)); $cnt = @(0, 0)
-        foreach ($g in $groups) {
-            $items = @($printRows | Where-Object { $_.Group -eq $g })
-            $i = 0; if ($cnt[1] -lt $cnt[0]) { $i = 1 }
-            [void]$col[$i].Append('<tr class="grp"><td colspan="2">' + (HE $g) + '</td></tr>')
-            foreach ($r in $items) {
-                $cls = ''; if ($r.Value -cmatch 'CHƯA KÍCH HOẠT|KHÔNG CHÍNH HÃNG|CẢNH BÁO|HỎNG|SẮP ĐẦY|nên thay|NÊN THAY|NGUY HIỂM|NÓNG|Đã chai') { $cls = ' class="bad"' }
-                [void]$col[$i].Append('<tr><td class="k">' + (HE $r.Name.Trim()) + '</td><td' + $cls + '>' + (HE $r.Value) + '</td></tr>')
-            }
-            $cnt[$i] += $items.Count + 1
-        }
-        [void]$sb.AppendLine('<div><table>' + $col[0].ToString() + '</table></div><div><table>' + $col[1].ToString() + '</table></div></div>')
-    }
-
-    [void]$sb.AppendLine('<div class="lbl">Kết quả test thiết bị</div><table><tr><th style="width:24%">Thiết bị</th><th style="width:13%">Kết quả</th><th>Ghi chú</th></tr>')
-    foreach ($k in $script:TestRows.Keys) {
-        $res = [string]$script:TestRows[$k].Value; if (-not $res) { $res = 'Chưa test' }
-        $cls = ''; if ($res -eq 'OK') { $cls = ' class="ok"' } elseif ($res -eq 'Lỗi') { $cls = ' class="bad"' }
-        [void]$sb.AppendLine('<tr><td>' + (HE $k) + '</td><td' + $cls + '>' + (HE $res) + '</td><td>' + (HE $script:TestRows[$k].Note.Text) + '</td></tr>')
-    }
-    [void]$sb.AppendLine('</table>')
-    [void]$sb.AppendLine('<div class="lbl">Đã xử lý / kết luận của kỹ thuật</div><div class="box" style="min-height:40px">' + (HE $tbDone.Text) + '</div>')
-    if ($tbWarr.Text.Trim()) { [void]$sb.AppendLine('<div><b>Bảo hành:</b> ' + (HE $tbWarr.Text) + '</div>') }
-    [void]$sb.AppendLine('<div class="sign"><div><b>KHÁCH HÀNG</b><br><i>(Ký, ghi rõ họ tên)</i></div><div><b>KỸ THUẬT VIÊN</b><br><i>(Ký, ghi rõ họ tên)</i><br><br><br><br>' + (HE $tbTech.Text) + '</div></div>')
-    [void]$sb.AppendLine('<div class="foot">Phiếu tạo bởi ' + (HE $AppName) + ' v' + $AppVersion + ' (' + $AppDate + ') · Tác giả ' + (HE $AppAuthor) + '</div>')
-    [void]$sb.AppendLine('<script>window.addEventListener("load",function(){setTimeout(function(){window.print();},500);});</script></body></html>')
-    return $sb.ToString()
-}
-
-[void](New-Button $cardRpt 'Xem và in phiếu A4' 14 336 362 40 {
-    if ($script:InfoRows.Count -eq 0) {
-        if (-not (Confirm-Action 'Chưa quét xong thông tin máy. Vẫn in phiếu không có cấu hình?')) { return }
-    }
-    $script:Settings.ShopName = $tbShop.Text.Trim()
-    $script:Settings.ShopPhone = $tbShopP.Text.Trim()
-    $script:Settings.Technician = $tbTech.Text.Trim()
-    Save-Settings
-    $file = Join-Path $ReportDir ('Phieu_{0}_{1}.html' -f $env:COMPUTERNAME, (Get-Date -Format 'yyyyMMdd_HHmmss'))
-    Set-Content -Path $file -Value (Build-ReportHtml) -Encoding UTF8
-    Start-Process $file
-    Write-Log "Đã tạo phiếu: $file (trình duyệt sẽ mở hộp thoại in)" 'OK'
-} 'primary')
-[void](New-Button $cardRpt 'Xóa ô khách' 14 384 176 32 { $tbCus.Text = ''; $tbCusP.Text = ''; $tbIssue.Text = ''; $tbDone.Text = ''; $tbWarr.Text = '' })
-[void](New-Button $cardRpt 'Mở thư mục phiếu' 200 384 176 32 { Start-Process explorer.exe $ReportDir })
 
 # ============================================================
 #  TRANG 2: TEST THIẾT BỊ
 # ============================================================
-$pgTest = New-Page 'test' 'Test thiết bị' 0xE765 'Test xong chọn kết quả - kết quả và ghi chú được in vào phiếu A4'
+$pgTest = New-Page 'test' 'Test thiết bị' 0xE765 'Test xong chọn kết quả và ghi chú - bấm "Sao chép kết quả" để gửi qua Zalo / tin nhắn'
 $script:TestRows = [ordered]@{}
 
 function Set-TestResult([string]$name, [string]$val) {
@@ -1572,17 +1565,29 @@ function Set-TestResult([string]$name, [string]$val) {
     $script:TestCount.Text = 'Đã test {0} / {1}' -f $done, $script:TestRows.Count
 }
 
-$script:TestCount = New-Label $pgTest 'Đã test 0 / 9' 560 18 120 34 -Bold
+$script:TestCount = New-Label $pgTest 'Đã test 0 / 9' 480 18 120 34 -Bold
 $script:TestCount.TextAlign = 'MiddleRight'
 New-HeaderButtons $pgTest @(
     @('Tất cả còn lại: OK', 160, { foreach ($k in @($script:TestRows.Keys)) { if (-not $script:TestRows[$k].Value) { Set-TestResult $k 'OK' } } }, 'primary'),
-    @('Đặt lại', 90, { foreach ($k in @($script:TestRows.Keys)) { $script:TestRows[$k].Value = ''; $script:TestRows[$k].Note.Text = ''; Set-TestResult $k '' } })
+    @('Đặt lại', 90, { foreach ($k in @($script:TestRows.Keys)) { $script:TestRows[$k].Value = ''; $script:TestRows[$k].Note.Text = ''; Set-TestResult $k '' } }),
+    @('Sao chép kết quả', 130, {
+        $lines = @(('Kết quả test máy {0} - {1}' -f $env:COMPUTERNAME, (Get-Date -Format 'dd/MM/yyyy HH:mm')))
+        foreach ($k in $script:TestRows.Keys) {
+            $r = $script:TestRows[$k]
+            $v = $r.Value; if (-not $v) { $v = 'Chưa test' }
+            $ln = '- {0}: {1}' -f $k, $v
+            if ($r.Note.Text.Trim()) { $ln += ' (' + $r.Note.Text.Trim() + ')' }
+            $lines += $ln
+        }
+        [System.Windows.Forms.Clipboard]::SetText(($lines -join "`r`n"))
+        Write-Log 'Đã sao chép kết quả test vào clipboard - dán vào Zalo / tin nhắn.' 'OK'
+    })
 )
 
 $cardTest = New-Card $pgTest 20 76 992 540
 $hdrTest = New-Object System.Windows.Forms.Panel; $hdrTest.BackColor = $UI.Soft
 [void](Add-Ctl $cardTest $hdrTest 1 1 990 32)
-foreach ($h in @(@('THIẾT BỊ', 14), @('THAO TÁC TEST', 210), @('KẾT QUẢ', 560), @('GHI CHÚ (in vào phiếu)', 790))) {
+foreach ($h in @(@('THIẾT BỊ', 14), @('THAO TÁC TEST', 210), @('KẾT QUẢ', 560), @('GHI CHÚ', 790))) {
     $l = New-Label $hdrTest $h[0] $h[1] 6 220 20 -Muted -Font (New-Object System.Drawing.Font('Segoe UI', 8, [System.Drawing.FontStyle]::Bold))
 }
 
@@ -1709,7 +1714,7 @@ $BloatList = @(
     @('Microsoft.BingWeather', 'Thời tiết (Bing Weather)', 0), @('Microsoft.BingSearch', 'Bing Search', 1),
     @('Microsoft.BingTranslator', 'Bing Translator', 1), @('Microsoft.GetHelp', 'Get Help (Trợ giúp)', 1),
     @('Microsoft.Getstarted', 'Tips / Mẹo Windows', 1), @('Microsoft.MicrosoftSolitaireCollection', 'Solitaire (game bài)', 1),
-    @('Microsoft.MicrosoftOfficeHub', 'Office Hub (quảng cáo Microsoft 365)', 1), @('Microsoft.People', 'People (Danh bạ)', 1),
+    @('Microsoft.MicrosoftOfficeHub', 'Office Hub (giới thiệu Microsoft 365)', 1), @('Microsoft.People', 'People (Danh bạ)', 1),
     @('Microsoft.WindowsFeedbackHub', 'Feedback Hub', 1), @('Microsoft.ZuneVideo', 'Phim & TV', 1),
     @('Microsoft.ZuneMusic', 'Media Player / Groove Music', 0), @('Microsoft.SkypeApp', 'Skype', 1),
     @('Microsoft.Todos', 'Microsoft To Do', 0), @('Microsoft.PowerAutomateDesktop', 'Power Automate', 1),
@@ -1726,15 +1731,15 @@ $BloatList = @(
     @('Microsoft.OneConnect', 'Mobile Plans', 1), @('Microsoft.MicrosoftStickyNotes', 'Sticky Notes (ghi chú dán)', 0),
     @('Microsoft.Office.OneNote', 'OneNote (bản Store)', 0), @('Microsoft.Copilot', 'Copilot', 0),
     @('Microsoft.NetworkSpeedTest', 'Network Speed Test', 1), @('Microsoft.MicrosoftJournal', 'Microsoft Journal', 1),
-    @('*CandyCrush*', 'Candy Crush (game quảng cáo)', 1), @('*BubbleWitch*', 'Bubble Witch (game quảng cáo)', 1),
-    @('*MarchofEmpires*', 'March of Empires (game quảng cáo)', 1), @('*HiddenCity*', 'Hidden City (game quảng cáo)', 1),
-    @('king.com.*', 'Game King.com (quảng cáo)', 1), @('*Disney*', 'Disney+ (cài sẵn)', 1),
+    @('*CandyCrush*', 'Candy Crush (game cài sẵn)', 1), @('*BubbleWitch*', 'Bubble Witch (game cài sẵn)', 1),
+    @('*MarchofEmpires*', 'March of Empires (game cài sẵn)', 1), @('*HiddenCity*', 'Hidden City (game cài sẵn)', 1),
+    @('king.com.*', 'Game King.com (cài sẵn)', 1), @('*Disney*', 'Disney+ (cài sẵn)', 1),
     @('*SpotifyMusic*', 'Spotify (cài sẵn)', 0), @('*Netflix*', 'Netflix (cài sẵn)', 0),
     @('*TikTok*', 'TikTok (cài sẵn)', 1), @('*Facebook*', 'Facebook (cài sẵn)', 1),
     @('*Instagram*', 'Instagram (cài sẵn)', 1), @('*Twitter*', 'Twitter / X (cài sẵn)', 1),
     @('*LinkedIn*', 'LinkedIn (cài sẵn)', 1), @('*AmazonVideo*', 'Prime Video (cài sẵn)', 1),
     @('*Hulu*', 'Hulu (cài sẵn)', 1), @('*McAfee*', 'McAfee bản Store (dùng thử)', 1),
-    @('*Booking*', 'Booking.com (quảng cáo)', 1), @('*ExpressVPN*', 'ExpressVPN (dùng thử)', 1),
+    @('*Booking*', 'Booking.com (cài sẵn)', 1), @('*ExpressVPN*', 'ExpressVPN (dùng thử)', 1),
     @('*WhatsApp*', 'WhatsApp (cài sẵn)', 0)
 )
 
@@ -1784,58 +1789,58 @@ $BloatRemove = {
 
 
 # ============================================================
-#  DANH SÁCH PHẦN MỀM RÁC / CÀI KÈM (Win32)
+#  DANH SÁCH PHẦN MỀM THƯỜNG CÀI KÈM (tham khảo cho kỹ thuật viên)
 #  Name   = nhận diện theo tên trong Apps & features
 #  Proc   = tên tiến trình / dịch vụ / lệnh khởi động liên quan
 #  Folder = tên thư mục cài đặt / dữ liệu cần dọn
 #  Task   = tên tác vụ hẹn giờ (Task Scheduler)
-#  Level  = bad (nên gỡ) / warn (tùy khách)
+#  Level  = bad (bị xếp loại PUP) / warn (thường cài kèm, tùy khách)
 # ============================================================
 $JunkDefs = @(
-    [pscustomobject]@{ Name = '360 Total Security|360 Security|360\s*Safe|360安全'; Label = '360 Total Security - rất nặng máy, khó gỡ'; Level = 'bad'
+    [pscustomobject]@{ Name = '360 Total Security|360 Security|360\s*Safe|360安全'; Label = '360 Total Security - thường cài kèm, khó gỡ'; Level = 'warn'
         Proc = '^(360.*|QH.*|ZhuDongFangYu|LiveUpdate360|SoftMgr.*)$'; Folder = '^(360.*|Qihoo.*)$'; Task = '360'
         Hint = '360: mở 360 > Cài đặt > tắt "Tự bảo vệ" (Self-protection) trước, rồi gỡ cài đặt. Nếu vẫn kẹt, vào Safe Mode và bấm "Dọn sạch tàn dư".' }
-    [pscustomobject]@{ Name = '^Opera( GX)?( Stable| Browser)?|Opera Browser Assistant'; Label = 'Trình duyệt Opera - hay cài kèm, chạy ngầm'; Level = 'warn'
+    [pscustomobject]@{ Name = '^Opera( GX)?( Stable| Browser)?|Opera Browser Assistant'; Label = 'Trình duyệt Opera - thường cài kèm'; Level = 'warn'
         Proc = '^(opera|opera_gx|opera_crashreporter|opera_autoupdate|browser_assistant)$'; Folder = '^(Opera|Opera GX|Opera Software|Opera Stable)$'; Task = '^Opera'
         Hint = 'Opera: gỡ cài đặt (tick "Xóa dữ liệu người dùng" nếu khách không dùng), sau đó "Dọn sạch tàn dư" để xóa Browser Assistant và tác vụ tự cập nhật.' }
-    [pscustomobject]@{ Name = 'Avast Free Antivirus|Avast Secure Browser|Avast One|AVG AntiVirus|AVG Secure Browser|AVG Internet Security'; Label = 'Diệt virus / trình duyệt cài kèm (Avast/AVG) - nặng máy'; Level = 'warn'
+    [pscustomobject]@{ Name = 'Avast Free Antivirus|Avast Secure Browser|Avast One|AVG AntiVirus|AVG Secure Browser|AVG Internet Security'; Label = 'Avast / AVG - bản miễn phí, thường cài kèm'; Level = 'warn'
         Proc = '^(Avast.*|AVG.*|asw.*|aswbIDSAgent|wsc_proxy|afwServ|AvastSvc|AVGSvc)$'; Folder = '^(Avast.*|AVAST Software|AVG.*)$'; Task = 'Avast|AVG'
         Hint = 'Avast/AVG có tự bảo vệ: nên dùng công cụ gỡ chính hãng "Avast Clear" / "AVG Clear" (chạy trong Safe Mode). Windows Defender sẽ tự bật lại sau khi gỡ.' }
-    [pscustomobject]@{ Name = '^McAfee|WebAdvisor by McAfee'; Label = 'McAfee dùng thử - hay quảng cáo'; Level = 'warn'
+    [pscustomobject]@{ Name = '^McAfee|WebAdvisor by McAfee'; Label = 'McAfee - bản dùng thử cài sẵn'; Level = 'warn'
         Proc = '^(McAfee.*|mc-.*|mfe.*|McAPExe|ModuleCoreService|PEFService|MMSSHOST|McUICnt)$'; Folder = '^(McAfee.*)$'; Task = 'McAfee'
         Hint = 'McAfee: nếu trình gỡ bị lỗi, dùng công cụ chính hãng "MCPR" (McAfee Consumer Product Removal).' }
-    [pscustomobject]@{ Name = '^Norton'; Label = 'Norton dùng thử - hay quảng cáo'; Level = 'warn'
+    [pscustomobject]@{ Name = '^Norton'; Label = 'Norton - bản dùng thử cài sẵn'; Level = 'warn'
         Proc = '^(Norton.*|NortonSecurity|nsWscSvc)$'; Folder = '^(Norton.*|NortonInstaller)$'; Task = 'Norton'
         Hint = 'Norton: nếu trình gỡ bị lỗi, dùng công cụ chính hãng "Norton Remove and Reinstall".' }
-    [pscustomobject]@{ Name = 'Baidu'; Label = 'Phần mềm Baidu - cài kèm, quảng cáo'; Level = 'bad'
+    [pscustomobject]@{ Name = 'Baidu'; Label = 'Phần mềm Baidu - thường cài kèm'; Level = 'warn'
         Proc = '^(Baidu.*|BD.*Svc)$'; Folder = '^(Baidu.*)$'; Task = 'Baidu'; Hint = '' }
-    [pscustomobject]@{ Name = 'Tencent PC Manager|QQPCMgr|QQ PC Manager|腾讯电脑管家'; Label = 'Tencent PC Manager - cài kèm'; Level = 'bad'
+    [pscustomobject]@{ Name = 'Tencent PC Manager|QQPCMgr|QQ PC Manager|腾讯电脑管家'; Label = 'Tencent PC Manager - thường cài kèm'; Level = 'warn'
         Proc = '^(QQPC.*|Tencent.*|QMDL.*)$'; Folder = '^(Tencent|QQPCMgr)$'; Task = 'Tencent|QQPC'; Hint = '' }
-    [pscustomobject]@{ Name = 'Kingsoft Antivirus|Cheetah|Clean Master|Kingsoft PC Doctor'; Label = 'Kingsoft / Cheetah - cài kèm, quảng cáo'; Level = 'bad'
+    [pscustomobject]@{ Name = 'Kingsoft Antivirus|Cheetah|Clean Master|Kingsoft PC Doctor'; Label = 'Kingsoft / Cheetah - thường cài kèm'; Level = 'warn'
         Proc = '^(kxe.*|ksafe.*|Kingsoft.*|Cheetah.*|CleanMaster.*|cmtray)$'; Folder = '^(Kingsoft.*|kingsoft antivirus|Cheetah.*|Clean Master)$'; Task = 'Kingsoft|Cheetah|CleanMaster'; Hint = '' }
-    [pscustomobject]@{ Name = 'Yandex'; Label = 'Yandex - trình duyệt/thanh công cụ cài kèm'; Level = 'bad'
+    [pscustomobject]@{ Name = 'Yandex'; Label = 'Yandex - thường cài kèm'; Level = 'warn'
         Proc = '^(Yandex.*)$'; Folder = '^(Yandex.*)$'; Task = 'Yandex'; Hint = '' }
-    [pscustomobject]@{ Name = 'UC Browser|UCBrowser'; Label = 'UC Browser - cài kèm'; Level = 'bad'
+    [pscustomobject]@{ Name = 'UC Browser|UCBrowser'; Label = 'UC Browser - thường cài kèm'; Level = 'warn'
         Proc = '^(UCBrowser.*|UCService)$'; Folder = '^(UCBrowser|UCWeb)$'; Task = 'UCBrowser'; Hint = '' }
-    [pscustomobject]@{ Name = 'Wave Browser'; Label = 'Wave Browser - phần mềm quảng cáo (PUP)'; Level = 'bad'
+    [pscustomobject]@{ Name = 'Wave Browser'; Label = 'Wave Browser - bị nhiều hãng bảo mật xếp loại PUP'; Level = 'bad'
         Proc = '^(wavebrowser|Wave.*|SWUpdater.*)$'; Folder = '^(WaveBrowser|Wavesor.*)$'; Task = 'Wave'; Hint = '' }
-    [pscustomobject]@{ Name = 'OneLaunch'; Label = 'OneLaunch - phần mềm quảng cáo (PUP)'; Level = 'bad'
+    [pscustomobject]@{ Name = 'OneLaunch'; Label = 'OneLaunch - bị nhiều hãng bảo mật xếp loại PUP'; Level = 'bad'
         Proc = '^(OneLaunch.*|onelaunchtray)$'; Folder = '^(OneLaunch)$'; Task = 'OneLaunch'; Hint = '' }
-    [pscustomobject]@{ Name = 'Shift Browser|^Shift$'; Label = 'Shift Browser - phần mềm quảng cáo (PUP)'; Level = 'bad'
+    [pscustomobject]@{ Name = 'Shift Browser|^Shift$'; Label = 'Shift Browser - bị nhiều hãng bảo mật xếp loại PUP'; Level = 'bad'
         Proc = '^(ShiftBrowser.*)$'; Folder = '^(Shift|ShiftBrowser)$'; Task = 'Shift'; Hint = '' }
-    [pscustomobject]@{ Name = 'WebDiscover|Web Navigator|WebNavigatorBrowser|PDFSpark|PC App Store'; Label = 'Trình duyệt / app quảng cáo (PUP)'; Level = 'bad'
+    [pscustomobject]@{ Name = 'WebDiscover|Web Navigator|WebNavigatorBrowser|PDFSpark|PC App Store'; Label = 'Bị nhiều hãng bảo mật xếp loại PUP'; Level = 'bad'
         Proc = '^(WebDiscover.*|WebNavigator.*|PDFSpark.*|PCAppStore.*)$'; Folder = '^(WebDiscover.*|WebNavigator.*|PDFSpark|PCAppStore)$'; Task = 'WebDiscover|WebNavigator|PDFSpark|PCAppStore'; Hint = '' }
-    [pscustomobject]@{ Name = 'Segurazo|SAntivirus|ByteFence|Search Protect|Hola'; Label = 'Phần mềm quảng cáo / giả diệt virus (PUP)'; Level = 'bad'
+    [pscustomobject]@{ Name = 'Segurazo|SAntivirus|ByteFence|Search Protect|Hola'; Label = 'Bị nhiều hãng bảo mật xếp loại PUP'; Level = 'bad'
         Proc = '^(Segurazo.*|SAntivirus.*|ByteFence.*|SearchProtect.*|cltmng.*|hola.*)$'; Folder = '^(Segurazo|SAntivirus|ByteFence|SearchProtect|Hola)$'; Task = 'Segurazo|SAntivirus|ByteFence|Hola'; Hint = '' }
-    [pscustomobject]@{ Name = 'Reimage|Restoro|Fortect|PC Accelerate|PC Optimizer|Advanced PC Cleaner|Driver Support|Driver Reviver|DriverMax|DriverPack|DriverEasy|Driver Easy'; Label = 'Phần mềm "dọn máy / driver" quảng cáo'; Level = 'bad'
+    [pscustomobject]@{ Name = 'Reimage|Restoro|Fortect|PC Accelerate|PC Optimizer|Advanced PC Cleaner|Driver Support|Driver Reviver|DriverMax|DriverPack|DriverEasy|Driver Easy'; Label = 'Tiện ích dọn máy / driver bên thứ ba - thường không cần thiết'; Level = 'warn'
         Proc = '^(Reimage.*|Restoro.*|Fortect.*|PCAccelerate.*|DriverSupport.*|DriverReviver.*|DriverMax.*|DrvPack.*|DriverEasy.*)$'; Folder = '^(Reimage.*|Restoro|Fortect|PC Accelerate.*|Driver Support|Driver Reviver|DriverMax|DriverPack.*|Easeware|DriverEasy.*)$'; Task = 'Reimage|Restoro|Fortect|Driver'; Hint = '' }
-    [pscustomobject]@{ Name = 'Driver Booster|Advanced SystemCare|IObit|Smart Defrag'; Label = 'IObit (Driver Booster...) - quảng cáo, cài kèm'; Level = 'warn'
+    [pscustomobject]@{ Name = 'Driver Booster|Advanced SystemCare|IObit|Smart Defrag'; Label = 'Tiện ích IObit - thường cài kèm'; Level = 'warn'
         Proc = '^(DriverBooster|ASC|IObit.*|SmartDefrag|ProductHelper|ASCService)$'; Folder = '^(IObit.*|Driver Booster.*|Advanced SystemCare.*)$'; Task = 'IObit|Driver Booster|Advanced SystemCare'; Hint = '' }
-    [pscustomobject]@{ Name = '^CCleaner'; Label = 'CCleaner - hay quảng cáo, cài kèm'; Level = 'warn'
+    [pscustomobject]@{ Name = '^CCleaner'; Label = 'CCleaner - tiện ích dọn dẹp, thường cài kèm'; Level = 'warn'
         Proc = '^(CCleaner.*)$'; Folder = '^(CCleaner)$'; Task = 'CCleaner'; Hint = '' }
-    [pscustomobject]@{ Name = 'WildTangent'; Label = 'Game quảng cáo cài sẵn'; Level = 'warn'
+    [pscustomobject]@{ Name = 'WildTangent'; Label = 'Game cài sẵn của hãng máy'; Level = 'warn'
         Proc = '^(WildTangent.*|GameConsole)$'; Folder = '^(WildTangent.*)$'; Task = 'WildTangent'; Hint = '' }
-    [pscustomobject]@{ Name = 'ExpressVPN|Booking\.com|Dropbox Promotion|Amazon Assistant'; Label = 'Ứng dụng quảng cáo của hãng máy'; Level = 'warn'
+    [pscustomobject]@{ Name = 'ExpressVPN|Booking\.com|Dropbox Promotion|Amazon Assistant'; Label = 'Ứng dụng cài sẵn của hãng máy'; Level = 'warn'
         Proc = '^(ExpressVPN.*|AmazonAssistant.*)$'; Folder = '^(ExpressVPN|Amazon Assistant)$'; Task = 'ExpressVPN|Amazon'; Hint = '' }
 )
 
@@ -1993,7 +1998,11 @@ $JunkExec = {
         if (-not (Test-Path $d)) { continue }
         $drive = [System.IO.Path]::GetPathRoot($d)
         if ($drive -ieq ($env:SystemDrive + '\')) { $qroot = Join-Path $env:ProgramData ('PCToolkit\Quarantine\' + $stamp) }
-        else { $qroot = Join-Path $drive ('PCToolkit_Quarantine\' + $stamp) }
+        else {
+            $qroot = Join-Path $drive ('PCToolkit_Quarantine\' + $stamp)
+            New-Item -ItemType Directory -Path $qroot -Force | Out-Null
+            & icacls.exe (Join-Path $drive 'PCToolkit_Quarantine') /inheritance:r /grant:r '*S-1-5-32-544:(OI)(CI)F' '*S-1-5-18:(OI)(CI)F' /C /Q 2>&1 | Out-Null
+        }
         New-Item -ItemType Directory -Path $qroot -Force | Out-Null
         $dest = Join-Path $qroot (($d -replace '^[A-Za-z]:\\', '') -replace '[\\/:]', '_')
         try { Move-Item -LiteralPath $d -Destination $dest -Force -ErrorAction Stop; L 'OK' ('Đã chuyển vào vùng cách ly: ' + $d) }
@@ -2103,12 +2112,12 @@ $lvWu = New-ListView $cardWu 1 41 990 157 @('Bản cập nhật driver:500', 'Lo
 # ============================================================
 #  TRANG 4: GỠ ỨNG DỤNG RÁC
 # ============================================================
-$pgBloat = New-Page 'bloat' 'Gỡ ứng dụng rác' 0xE74D 'Chỉ liệt kê app nằm trong danh sách rác đã biết - không đụng Store, Photos, Edge, Defender, driver'
+$pgBloat = New-Page 'bloat' 'Gỡ ứng dụng' 0xE74D 'Gỡ app cài sẵn và phần mềm thường cài kèm - không đụng Store, Photos, Edge, Defender, driver'
 
 function Update-BloatCount { $script:BtnRemoveBloat.Text = ('Gỡ {0} ứng dụng đã chọn' -f $lvAppx.CheckedItems.Count) }
 function Update-AdsButton {
     $on = ((Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent' 'DisableWindowsConsumerFeatures') -eq 1)
-    if ($on) { $script:BtnAds.Text = 'Bỏ chặn tự cài app' } else { $script:BtnAds.Text = 'Chặn Windows tự cài app quảng cáo' }
+    if ($on) { $script:BtnAds.Text = 'Bỏ chặn tự cài app' } else { $script:BtnAds.Text = 'Chặn Windows tự cài app gợi ý' }
 }
 
 New-HeaderButtons $pgBloat @(
@@ -2117,13 +2126,13 @@ New-HeaderButtons $pgBloat @(
         if ($names.Count -eq 0) { Show-Info 'Chưa chọn ứng dụng nào (bấm "Quét" trước).'; return }
         $msg = ("Gỡ {0} ứng dụng đã chọn cho mọi tài khoản trên máy?`r`n`r`n" -f $names.Count) + ($names -join "`r`n")
         if (-not (Confirm-Action $msg)) { return }
-        Start-Bg -Script $BloatRemove -ArgList @(, [string[]]$names) -Title 'gỡ ứng dụng rác' -OnDone {
+        Start-Bg -Script $BloatRemove -ArgList @(, [string[]]$names) -Title 'gỡ ứng dụng' -OnDone {
             param($r) foreach ($l in $r) { $p = ([string]$l).Split('|', 2); Write-Log $p[1] $p[0] }
             Write-Log 'Gỡ xong, đang quét lại danh sách...' 'OK'
             Start-BloatScan
         }
     }, 'danger', 'BtnRemoveBloat'),
-    @('Chặn Windows tự cài app quảng cáo', 250, {
+    @('Chặn Windows tự cài app gợi ý', 250, {
         $on = ((Get-RegValue 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\CloudContent' 'DisableWindowsConsumerFeatures') -eq 1)
         if ($on) {
             if (Restore-RegBackup 'bloat') { Write-Log 'Đã hoàn tác: cho phép Windows gợi ý app như cũ.' 'OK' }
@@ -2133,23 +2142,23 @@ New-HeaderButtons $pgBloat @(
             Set-RegValueSafe $cdm 'SilentInstalledAppsEnabled' 0 'DWord' 'bloat'
             Set-RegValueSafe $cdm 'SystemPaneSuggestionsEnabled' 0 'DWord' 'bloat'
             Set-RegValueSafe $cdm 'SoftLandingEnabled' 0 'DWord' 'bloat'
-            Write-Log 'Đã chặn Windows tự cài ứng dụng gợi ý / quảng cáo (có sao lưu để hoàn tác).' 'OK'
+            Write-Log 'Đã chặn Windows tự cài ứng dụng gợi ý (có sao lưu để hoàn tác).' 'OK'
         }
         Update-AdsButton
     }, 'normal', 'BtnAds')
 )
 
 $cardAppx = New-Card $pgBloat 20 76 380 540 'Ứng dụng Store cài sẵn'
-$lvAppx = New-ListView $cardAppx 1 41 378 497 @('Ứng dụng:225', 'Đánh giá:120') -Check
+$lvAppx = New-ListView $cardAppx 1 41 378 497 @('Ứng dụng:225', 'Ghi chú:120') -Check
 $lvAppx.ShowItemToolTips = $true
 $lvAppx.Add_ItemChecked({ Update-BloatCount })
 function Start-BloatScan {
     $lvAppx.Items.Clear()
-    Start-Bg -Script $BloatScan -ArgList @(, $BloatList) -Title 'quét ứng dụng Store rác' -OnDone {
+    Start-Bg -Script $BloatScan -ArgList @(, $BloatList) -Title 'quét ứng dụng Store cài sẵn' -OnDone {
         param($r)
         $lvAppx.BeginUpdate()
         foreach ($a in $r) {
-            $danh = 'Tùy khách'; if ($a.Rec) { $danh = 'Khuyên gỡ' }
+            $danh = 'Tùy khách'; if ($a.Rec) { $danh = 'Đề xuất gỡ' }
             if (-not $a.Inst) { $danh += ' (cài sẵn)' }
             $it = Add-LVRow $lvAppx @($a.Label, $danh) $a.Name
             $it.ToolTipText = $a.Name
@@ -2158,21 +2167,21 @@ function Start-BloatScan {
         }
         $lvAppx.EndUpdate()
         Update-BloatCount
-        Write-Log ('Store: {0} ứng dụng trong danh sách rác, mục "Khuyên gỡ" đã chọn sẵn.' -f $lvAppx.Items.Count) 'OK'
+        Write-Log ('Store: {0} ứng dụng cài sẵn, mục "Đề xuất gỡ" đã chọn sẵn.' -f $lvAppx.Items.Count) 'OK'
     }
 }
 [void](New-Button $cardAppx 'Quét' 168 6 56 28 { Start-BloatScan })
-[void](New-Button $cardAppx 'Khuyên gỡ' 230 6 84 28 { foreach ($it in $lvAppx.Items) { $it.Checked = ($it.SubItems[1].Text -like 'Khuyên gỡ*') } })
+[void](New-Button $cardAppx 'Đề xuất gỡ' 230 6 84 28 { foreach ($it in $lvAppx.Items) { $it.Checked = ($it.SubItems[1].Text -like 'Đề xuất gỡ*') } })
 [void](New-Button $cardAppx 'Bỏ' 320 6 46 28 { foreach ($it in $lvAppx.Items) { $it.Checked = $false } })
 
-# ---------- Phần mềm Win32: nhận diện rác + đang chạy ngầm ----------
+# ---------- Phần mềm Win32: phần mềm thường cài kèm + đang chạy ngầm ----------
 $cardW32 = New-Card $pgBloat 412 76 600 540 'Phần mềm đã cài (Win32)'
 $chkJunkOnly = New-Object System.Windows.Forms.CheckBox
-$chkJunkOnly.Text = 'Chỉ hiện phần mềm rác'
+$chkJunkOnly.Text = 'Chỉ hiện phần mềm cài kèm'
 $chkJunkOnly.BackColor = [System.Drawing.Color]::Transparent
 [void](Add-Ctl $cardW32 $chkJunkOnly 224 10 170 22)
 $chkJunkOnly.Add_CheckedChanged({ Fill-Win32 })
-$lvW32 = New-ListView $cardW32 1 41 598 407 @('Phần mềm:185', 'Đánh giá:165', 'Đang chạy ngầm:160', 'Phiên bản:62')
+$lvW32 = New-ListView $cardW32 1 41 598 407 @('Phần mềm:185', 'Ghi chú:165', 'Đang chạy ngầm:160', 'Phiên bản:62')
 $lvW32.MultiSelect = $false
 $lvW32.ShowItemToolTips = $true
 $script:W32Apps = @()
@@ -2205,8 +2214,8 @@ function Start-W32Scan {
         $script:W32Apps = @($junk + $rest)
         Fill-Win32
         $mem = ($junk | Measure-Object -Property MemMB -Sum).Sum
-        if ($junk.Count -gt 0) { Write-Log ('Có {0} phần mềm rác / cài kèm (chữ đỏ, cam), đang chiếm khoảng {1} MB RAM.' -f $junk.Count, $mem) 'WARN' }
-        else { Write-Log ('Có {0} phần mềm, không thấy phần mềm rác nào trong danh sách đã biết.' -f $all.Count) 'OK' }
+        if ($junk.Count -gt 0) { Write-Log ('Có {0} phần mềm thường cài kèm (chữ đỏ, cam), đang chiếm khoảng {1} MB RAM.' -f $junk.Count, $mem) 'WARN' }
+        else { Write-Log ('Có {0} phần mềm, không thấy phần mềm nào trong danh sách thường cài kèm.' -f $all.Count) 'OK' }
     }
 }
 
@@ -2525,7 +2534,12 @@ foreach ($l in @($lnIp, $lnDns, $lnMac)) { $l.AutoEllipsis = $true }
             $names = @($x.WLANProfile.name, $x.WLANProfile.SSIDConfig.SSID.name)
             if ($names -contains $ssid) {
                 $key = $x.WLANProfile.MSM.security.sharedKey.keyMaterial
-                if ($key) { Write-Log ('Wifi "{0}" - mật khẩu: {1}' -f $ssid, $key) 'OK' } else { Write-Log ('Wifi "{0}" không đặt mật khẩu (mạng mở) hoặc dùng tài khoản doanh nghiệp.' -f $ssid) 'WARN' }
+                if ($key) {
+                    # Không ghi mật khẩu vào nhật ký - chỉ hiện trên màn hình
+                    $r = [System.Windows.Forms.MessageBox]::Show(('Wifi: {0}{1}Mật khẩu: {2}{1}{1}Bấm Yes để sao chép mật khẩu.' -f $ssid, "`r`n", $key), $AppName, 'YesNo', 'Information')
+                    if ($r -eq 'Yes') { [System.Windows.Forms.Clipboard]::SetText([string]$key) }
+                    Write-Log ('Đã hiển thị mật khẩu Wifi "{0}" trên màn hình (không ghi vào nhật ký).' -f $ssid) 'OK'
+                } else { Write-Log ('Wifi "{0}" không đặt mật khẩu (mạng mở) hoặc dùng tài khoản doanh nghiệp.' -f $ssid) 'WARN' }
                 $found = $true
             }
         } catch {}
@@ -3144,7 +3158,7 @@ foreach ($pr in @(
         'Bản cập nhật được kiểm tra mã SHA-256 trước khi thay; bản cũ được sao lưu để quay lại.',
         'Không gửi dữ liệu đi đâu, không cài dịch vụ, không chạy ngầm, không tự khởi động cùng Windows.',
         'Mọi thay đổi registry, IP, tường lửa đều được sao lưu để hoàn tác.',
-        'Mọi thao tác được ghi nhật ký để kiểm tra lại.')) {
+        'Mọi thao tác được ghi nhật ký; không lưu thông tin khách hàng, không ghi mật khẩu.')) {
     $ck = New-Label $cardMe ([string][char]0xE73E) 22 $py 22 22 -Font $FontIcon
     $ck.ForeColor = $UI.Green
     $pt = New-Label $cardMe $pr 48 $py 330 46
@@ -3214,7 +3228,7 @@ $tbAny.Font = $FontMono
 })
 [void](New-Button $cardAny 'Thư mục sao lưu' 14 90 132 32 { Start-Process explorer.exe $BackupDir })
 [void](New-Button $cardAny 'Nhật ký hôm nay' 152 90 132 32 { if (Test-Path $LogFile) { Start-Process notepad.exe $LogFile } })
-[void](New-Button $cardAny 'Phiếu đã in' 290 90 132 32 { Start-Process explorer.exe $ReportDir })
+[void](New-Button $cardAny 'Giấy phép' 290 90 132 32 { [void](Show-Terms) })
 [void](New-Button $cardAny 'Xem mã nguồn' 428 90 138 32 { Start-Process notepad.exe $PSCommandPath })
 
 # --- Hàm cập nhật ---
@@ -3316,7 +3330,15 @@ function Invoke-UpdateCheck {
 #  CHẠY
 # ============================================================
 Select-Page 'check'
+if ($script:Settings.TermsAccepted -ne $TermsVersion) {
+    if (-not (Show-Terms -FirstRun)) { $form.Dispose(); exit }
+    $script:Settings.TermsAccepted = $TermsVersion
+    Save-Settings
+}
 $form.Add_Shown({
+    # Bản 2.7 bỏ phiếu A4: xóa các phiếu cũ còn chứa thông tin khách hàng
+    $oldP = @(Get-ChildItem -Path $ReportDir -Filter 'Phieu_*.html' -ErrorAction SilentlyContinue)
+    if ($oldP.Count -gt 0) { $oldP | Remove-Item -Force -ErrorAction SilentlyContinue; Write-Log ('Đã xóa {0} phiếu cũ có thông tin khách hàng (bản 2.7 không còn lưu phiếu).' -f $oldP.Count) 'OK' }
     Write-Log ('{0} v{1} (cập nhật {2}) - tác giả {3} - đã sẵn sàng. Máy: {4}' -f $AppName, $AppVersion, $AppDate, $AppAuthor, $env:COMPUTERNAME) 'OK'
     $script:JobTimer.Start()
     try { Refresh-Adapters } catch { Write-Log $_.Exception.Message 'WARN' }

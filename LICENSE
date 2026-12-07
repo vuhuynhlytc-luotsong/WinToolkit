@@ -1,0 +1,109 @@
+PC TOOLKIT KỸ THUẬT - GIẤY PHÉP SỬ DỤNG
+Bản quyền (c) 2026 Huỳnh Vũ. Bảo lưu mọi quyền.
+Kho chính thức: https://github.com/vuhuynhlytc-luotsong/WinToolkit
+
+Phần mềm "PC Toolkit Kỹ Thuật" (sau đây gọi là "Phần mềm") được tác giả Huỳnh Vũ
+cung cấp MIỄN PHÍ theo các điều khoản dưới đây. Khi tải về, sao chép hoặc sử dụng
+Phần mềm, bạn đồng ý với toàn bộ các điều khoản này.
+
+1. BẠN ĐƯỢC PHÉP
+   a) Sử dụng Phần mềm miễn phí, cho mục đích cá nhân hoặc trong công việc
+      (kể cả khi sửa chữa, bảo trì máy tính cho khách hàng).
+   b) Xem toàn bộ mã nguồn để kiểm tra tính an toàn.
+   c) Chia sẻ đường link kho chính thức ở trên.
+   d) Chia sẻ lại bản gốc NGUYÊN VẸN (không chỉnh sửa bất kỳ file nào),
+      miễn phí, và phải kèm theo file LICENSE này.
+   e) Tự chỉnh sửa Phần mềm để dùng riêng trong nội bộ, KHÔNG được phát tán
+      bản đã chỉnh sửa.
+
+2. BẠN KHÔNG ĐƯỢC
+   a) Phát hành, đăng tải, chia sẻ bản đã chỉnh sửa của Phần mềm.
+   b) Bán, cho thuê, thu phí tải về, hoặc đóng gói Phần mềm vào sản phẩm khác.
+   c) Xóa, sửa thông tin tác giả, tên Phần mềm, giấy phép này.
+   d) Phát hành phần mềm khác dưới tên "PC Toolkit Kỹ Thuật" hoặc mạo danh tác giả.
+   e) Chèn thêm mã, file hoặc chương trình khác vào Phần mềm rồi phát tán.
+   f) Dùng Phần mềm để truy cập, thay đổi máy tính mà không được chủ máy cho phép.
+
+3. MIỄN TRỪ TRÁCH NHIỆM
+   Phần mềm được cung cấp "NGUYÊN TRẠNG" (AS IS), KHÔNG KÈM BẤT KỲ BẢO HÀNH NÀO,
+   dù rõ ràng hay ngụ ý, bao gồm nhưng không giới hạn ở bảo đảm về tính phù hợp
+   cho một mục đích cụ thể. Phần mềm thực hiện các thay đổi hệ thống (registry,
+   cấu hình mạng, tường lửa, máy in, driver, gỡ phần mềm). Người sử dụng tự chịu
+   trách nhiệm về việc sử dụng Phần mềm và nên sao lưu dữ liệu quan trọng trước
+   khi thực hiện thay đổi. Trong mọi trường hợp, tác giả không chịu trách nhiệm
+   về bất kỳ mất mát dữ liệu, hư hỏng, gián đoạn hoặc thiệt hại nào, trực tiếp
+   hay gián tiếp, phát sinh từ việc sử dụng hoặc không thể sử dụng Phần mềm.
+
+4. PHẦN MỀM VÀ NHÃN HIỆU CỦA BÊN THỨ BA
+   Tên các sản phẩm, công ty (Microsoft, Windows và các phần mềm khác) thuộc về
+   chủ sở hữu tương ứng và chỉ được nhắc đến để nhận diện. Các ghi chú như
+   "thường cài kèm", "dùng thử", "bị xếp loại PUP" trong Phần mềm chỉ mang tính
+   tham khảo cho kỹ thuật viên, không phải đánh giá chính thức về sản phẩm đó.
+
+5. CHẤM DỨT
+   Nếu vi phạm bất kỳ điều khoản nào ở trên, quyền sử dụng Phần mềm của bạn tự
+   động chấm dứt, và bạn phải xóa toàn bộ bản sao Phần mềm.
+
+6. NGÔN NGỮ
+   Giấy phép này có bản tiếng Việt và tiếng Anh. Khi có khác biệt, bản tiếng
+   Việt được ưu tiên áp dụng.
+
+Liên hệ tác giả: https://github.com/vuhuynhlytc-luotsong/WinToolkit
+
+------------------------------------------------------------------------------
+
+PC TOOLKIT KY THUAT - LICENSE AGREEMENT (English translation)
+Copyright (c) 2026 Huynh Vu. All rights reserved.
+Official repository: https://github.com/vuhuynhlytc-luotsong/WinToolkit
+
+"PC Toolkit Ky Thuat" (the "Software") is provided FREE OF CHARGE by its author,
+Huynh Vu, under the terms below. By downloading, copying or using the Software,
+you agree to all of these terms.
+
+1. YOU MAY
+   a) Use the Software free of charge, for personal use or at work (including
+      when repairing or maintaining computers for customers).
+   b) Read the full source code to verify its safety.
+   c) Share the link to the official repository above.
+   d) Redistribute the original Software UNMODIFIED (no file changed), free of
+      charge, together with this LICENSE file.
+   e) Modify the Software for your own internal use only, WITHOUT distributing
+      the modified version.
+
+2. YOU MAY NOT
+   a) Publish, upload or share a modified version of the Software.
+   b) Sell, rent, charge for downloads of, or bundle the Software into another
+      product.
+   c) Remove or alter the author information, the Software name or this license.
+   d) Release other software under the name "PC Toolkit Ky Thuat" or impersonate
+      the author.
+   e) Add code, files or programs to the Software and then distribute it.
+   f) Use the Software to access or change a computer without its owner's
+      permission.
+
+3. DISCLAIMER OF WARRANTY AND LIABILITY
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY AND
+   FITNESS FOR A PARTICULAR PURPOSE. The Software makes system changes
+   (registry, network settings, firewall, printers, drivers, software removal).
+   You are solely responsible for your use of the Software and should back up
+   important data before making changes. IN NO EVENT SHALL THE AUTHOR BE LIABLE
+   FOR ANY DATA LOSS, DAMAGE, INTERRUPTION OR OTHER LIABILITY, DIRECT OR
+   INDIRECT, ARISING FROM THE USE OF OR INABILITY TO USE THE SOFTWARE.
+
+4. THIRD-PARTY SOFTWARE AND TRADEMARKS
+   Product and company names (Microsoft, Windows and other software) belong to
+   their respective owners and are mentioned for identification only. Notes such
+   as "often bundled", "trial" or "classified as PUP" shown by the Software are
+   for technician reference only and are not an official assessment of those
+   products.
+
+5. TERMINATION
+   Any breach of these terms automatically terminates your right to use the
+   Software, and you must delete all copies of it.
+
+6. LANGUAGE
+   This license is provided in Vietnamese and English. In case of any
+   difference, the Vietnamese version prevails.
+
+Contact: https://github.com/vuhuynhlytc-luotsong/WinToolkit
