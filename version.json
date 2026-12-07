@@ -1,9 +1,10 @@
 {
-    "version":  "2.7",
+    "version":  "2.8",
     "date":  "07/12/2026",
     "file":  "PCToolkit.ps1",
-    "sha256":  "E4F2513F1766969AA679650A90D83C26FD94EC28BDDC4089053A209FDFC8FB8C",
+    "sha256":  "C3CC4CD62F1B23FFA0D72C83EC30628CB8382A2F1256F7950416EBA2BD55DE63",
     "notes":  [
-                  "Thêm giấy phép, bỏ phiếu A4, khóa thư mục dữ liệu, chữ trung tính"
+                  "sửa lỗi báo cáo pin",
+                  "bảo vệ thư mục dùng chung khi dọn tàn dư"
               ]
 }

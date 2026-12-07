@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 <#
-    PC TOOLKIT KỸ THUẬT  -  v2.7  (cập nhật 07/12/2026)
+    PC TOOLKIT KỸ THUẬT  -  v2.8  (cập nhật 07/12/2026)
     https://github.com/vuhuynhlytc-luotsong/WinToolkit
     Tác giả: Huỳnh Vũ - Bản quyền (c) 2026 Huỳnh Vũ. Bảo lưu mọi quyền.
     Giấy phép: xem file LICENSE. Phần mềm cung cấp NGUYÊN TRẠNG, không bảo hành.
@@ -66,7 +66,7 @@ if (-not $DebugMode) { try { [void][PCTK.Native]::ShowWindow([PCTK.Native]::GetC
 #  CẤU HÌNH CHUNG
 # ============================================================
 $AppName    = 'PC Toolkit Kỹ Thuật'
-$AppVersion = '2.7'
+$AppVersion = '2.8'
 $AppDate    = '07/12/2026'
 $AppAuthor  = 'Huỳnh Vũ'
 $RepoOwner  = 'vuhuynhlytc-luotsong'
@@ -731,11 +731,10 @@ function New-HeaderButtons($page, [object[]]$defs) {
 $credit = New-Object System.Windows.Forms.Panel
 $credit.BackColor = $UI.SideHover
 $credit.Anchor = 'Bottom,Left'
-[void](Add-Ctl $sidebar $credit 10 0 208 84)
+[void](Add-Ctl $sidebar $credit 10 0 208 62)
 $credit.Top = $sidebar.Height - $credit.Height - (S 12)
-$cl1 = New-Label $credit 'Phát triển bởi' 12 8 180 18 -Font $FontSmall; $cl1.ForeColor = $UI.SideMuted
-$cl2 = New-Label $credit $AppAuthor 12 26 180 24 -Font (New-Object System.Drawing.Font('Segoe UI', 11, [System.Drawing.FontStyle]::Bold)); $cl2.ForeColor = [System.Drawing.Color]::White
-$cl3 = New-Label $credit ('Phiên bản {0} · cập nhật {1}' -f $AppVersion, $AppDate) 12 52 190 22 -Font $FontSmall; $cl3.ForeColor = $UI.SideMuted
+$cl2 = New-Label $credit $AppAuthor 12 8 180 24 -Font (New-Object System.Drawing.Font('Segoe UI', 11, [System.Drawing.FontStyle]::Bold)); $cl2.ForeColor = [System.Drawing.Color]::White
+$cl3 = New-Label $credit ('Phiên bản {0} · cập nhật {1}' -f $AppVersion, $AppDate) 12 34 190 20 -Font $FontSmall; $cl3.ForeColor = $UI.SideMuted
 
 $CollectInfo = {
     $rows = New-Object System.Collections.ArrayList
@@ -1463,7 +1462,7 @@ function Start-MicTest {
 $pgCheck = New-Page 'check' 'Kiểm tra máy' 0xE9D9 'Cấu hình, sức khỏe phần cứng, bản quyền Windows / Office'
 
 function Open-BatteryReport {
-    $f = Join-Path $ReportDir ('battery_{0}.html' -f (Get-Date -Format 'yyyyMMdd_HHmmss'))
+    $f = Join-Path $env:TEMP ('PCToolkit_battery_{0}.html' -f (Get-Date -Format 'yyyyMMdd_HHmmss'))
     $out = & powercfg.exe /batteryreport /output "$f" 2>&1
     if (Test-Path $f) { Start-Process $f; Write-Log "Đã tạo báo cáo pin: $f" 'OK' } else { Write-Log 'Máy không có pin hoặc không tạo được báo cáo.' 'WARN'; Write-CmdOutput $out }
 }
@@ -1861,6 +1860,10 @@ $JunkScan = {
         $bad = @($env:SystemRoot, $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData, "$env:SystemDrive\Users", "$env:SystemDrive\")
         foreach ($b in $bad) { if ($b -and $d.TrimEnd('\') -ieq $b.TrimEnd('\')) { return $false } }
         if ($d -like "$env:SystemRoot*") { return $false }
+        # Không đụng thư mục dùng chung, thư mục hồ sơ người dùng, thư mục chỉ có 1 cấp (vd D:\Games)
+        if ($d -match '\\(Common Files|WindowsApps|Windows Kits|Windows Defender|Windows NT|Microsoft Office)(\\|$)') { return $false }
+        if ($d -match '^[A-Za-z]:\\Users\\[^\\]+(\\AppData(\\(Local|Roaming|LocalLow)(\\Programs)?)?)?\\?$') { return $false }
+        if (@($d.TrimEnd('\').Split('\') | Where-Object { $_ }).Count -lt 3) { return $false }
         $leaf = Split-Path $d -Leaf
         if ($leaf -match '^(Microsoft.*|Windows.*|Common Files|Intel|NVIDIA.*|AMD|Realtek|Programs|Local|Roaming|AppData|Users)$') { return $false }
         return $true
