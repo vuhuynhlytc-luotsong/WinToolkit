@@ -2,7 +2,7 @@
 
 Bộ công cụ miễn phí cho kỹ thuật viên máy tính trên Windows 10/11. **Tác giả: Huỳnh Vũ**
 
-Phiên bản hiện tại: **v2.8** (cập nhật 07/12/2026)
+Phiên bản hiện tại: **v3.0** (cập nhật 08/12/2026)
 
 > **Miễn trừ trách nhiệm:** Phần mềm được cung cấp miễn phí, **nguyên trạng (AS IS), không kèm bất kỳ bảo hành nào**. Tool thực hiện thay đổi hệ thống (registry, mạng, tường lửa, máy in, driver, gỡ phần mềm). Người dùng tự chịu trách nhiệm khi sử dụng và nên sao lưu dữ liệu quan trọng trước. Tác giả không chịu trách nhiệm về bất kỳ mất mát dữ liệu hay thiệt hại nào phát sinh. Xem đầy đủ trong [LICENSE](LICENSE).
 

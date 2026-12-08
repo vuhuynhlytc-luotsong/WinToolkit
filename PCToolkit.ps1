@@ -1,6 +1,6 @@
 ﻿#Requires -Version 5.1
 <#
-    PC TOOLKIT KỸ THUẬT  -  v2.8  (cập nhật 07/12/2026)
+    PC TOOLKIT KỸ THUẬT  -  v3.0  (cập nhật 08/12/2026)
     https://github.com/vuhuynhlytc-luotsong/WinToolkit
     Tác giả: Huỳnh Vũ - Bản quyền (c) 2026 Huỳnh Vũ. Bảo lưu mọi quyền.
     Giấy phép: xem file LICENSE. Phần mềm cung cấp NGUYÊN TRẠNG, không bảo hành.
@@ -66,8 +66,8 @@ if (-not $DebugMode) { try { [void][PCTK.Native]::ShowWindow([PCTK.Native]::GetC
 #  CẤU HÌNH CHUNG
 # ============================================================
 $AppName    = 'PC Toolkit Kỹ Thuật'
-$AppVersion = '2.8'
-$AppDate    = '07/12/2026'
+$AppVersion = '3.0'
+$AppDate    = '08/12/2026'
 $AppAuthor  = 'Huỳnh Vũ'
 $RepoOwner  = 'vuhuynhlytc-luotsong'
 $RepoName   = 'WinToolkit'
@@ -1547,6 +1547,262 @@ function New-Field($parent, [string]$label, $x, $y, $w, [string]$text = '', [int
 }
 
 # ============================================================
+#  TRANG: CHẨN ĐOÁN MÁY CHẬM / LAG
+# ============================================================
+$DiagScan = {
+    $F = New-Object System.Collections.ArrayList
+    function Add-F([string]$lv, [string]$area, [string]$res, [string]$fix) { [void]$F.Add([pscustomobject]@{ Level = $lv; Area = $area; Result = $res; Fix = $fix }) }
+    $cores = [int]((Get-CimInstance Win32_ComputerSystem).NumberOfLogicalProcessors); if ($cores -lt 1) { $cores = 1 }
+    $cpuInfo = @(Get-CimInstance Win32_Processor)
+
+    # ---------- 1. Đo liên tục ~15 giây ----------
+    $cpu = @(); $dpc = @(); $perf = @(); $avail = @(); $pages = @(); $commit = @(); $idle = @()
+    $procAcc = @{}; $procMem = @{}
+    $d1 = @(Get-CimInstance Win32_PerfRawData_PerfDisk_PhysicalDisk -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne '_Total' })
+    for ($i = 0; $i -lt 9; $i++) {
+        $p = Get-CimInstance Win32_PerfFormattedData_PerfOS_Processor -Filter "Name='_Total'" -ErrorAction SilentlyContinue
+        $pi = Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -Filter "Name='_Total'" -ErrorAction SilentlyContinue
+        $m = Get-CimInstance Win32_PerfFormattedData_PerfOS_Memory -ErrorAction SilentlyContinue
+        $dk = Get-CimInstance Win32_PerfFormattedData_PerfDisk_PhysicalDisk -Filter "Name='_Total'" -ErrorAction SilentlyContinue
+        $pr = @(Get-CimInstance Win32_PerfFormattedData_PerfProc_Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne '_Total' -and $_.Name -ne 'Idle' })
+        if ($i -gt 0) {
+            if ($p) { $cpu += [double]$p.PercentProcessorTime; $dpc += ([double]$p.PercentDPCTime + [double]$p.PercentInterruptTime) }
+            if ($pi -and $pi.PercentProcessorPerformance) { $perf += [double]$pi.PercentProcessorPerformance }
+            if ($m) { $avail += [double]$m.AvailableMBytes; $pages += [double]$m.PagesPersec; $commit += [double]$m.PercentCommittedBytesInUse }
+            if ($dk) { $idle += [double]$dk.PercentIdleTime }
+            foreach ($x in $pr) {
+                $n = ($x.Name -replace '#\d+$', '')
+                if (-not $procAcc.ContainsKey($n)) { $procAcc[$n] = 0.0; $procMem[$n] = 0.0 }
+                $procAcc[$n] += [double]$x.PercentProcessorTime / $cores
+                if ($i -eq 8) { $procMem[$n] += [double]$x.WorkingSetPrivate }
+            }
+        }
+        Start-Sleep -Milliseconds 1500
+    }
+    $d2 = @(Get-CimInstance Win32_PerfRawData_PerfDisk_PhysicalDisk -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne '_Total' })
+    function Avg($a) { if (@($a).Count -eq 0) { return $null }; return ($a | Measure-Object -Average).Average }
+    function Mx($a) { if (@($a).Count -eq 0) { return $null }; return ($a | Measure-Object -Maximum).Maximum }
+    $cpuAvg = Avg $cpu; $cpuMax = Mx $cpu; $dpcAvg = Avg $dpc; $dpcMax = Mx $dpc; $perfAvg = Avg $perf
+    $availMin = ($avail | Measure-Object -Minimum).Minimum; $pagesAvg = Avg $pages; $commitMax = Mx $commit; $idleAvg = Avg $idle
+
+    # Độ trễ ổ cứng (ms) từng ổ
+    $diskLat = @()
+    foreach ($a in $d1) {
+        $b = $d2 | Where-Object { $_.Name -eq $a.Name } | Select-Object -First 1
+        if (-not $b) { continue }
+        $db = [double]$b.AvgDisksecPerTransfer_Base - [double]$a.AvgDisksecPerTransfer_Base
+        $dt = [double]$b.AvgDisksecPerTransfer - [double]$a.AvgDisksecPerTransfer
+        $fq = [double]$b.Frequency_PerfTime
+        $ms = 0; if ($db -gt 0 -and $fq -gt 0) { $ms = ($dt / $fq) / $db * 1000 }
+        $diskLat += [pscustomobject]@{ Name = $a.Name; Ms = [Math]::Round($ms, 1); Ops = $db }
+    }
+    $worstDisk = $diskLat | Sort-Object Ms -Descending | Select-Object -First 1
+
+    # ---------- 2. Đánh giá số đo ----------
+    $S = [ordered]@{}
+    $S.Cpu = $cpuAvg; $S.Dpc = $dpcAvg; $S.DiskMs = $(if ($worstDisk) { $worstDisk.Ms } else { $null }); $S.AvailMB = $availMin
+    $os = Get-CimInstance Win32_OperatingSystem
+    $totalMB = [double]$os.TotalVisibleMemorySize / 1024
+    $S.TotalMB = $totalMB
+
+    if ($null -ne $cpuAvg) {
+        if ($cpuAvg -ge 80) { Add-F 'bad' 'CPU' ('Trung bình {0:N0}%, cao nhất {1:N0}% - CPU quá tải' -f $cpuAvg, $cpuMax) 'Xem bảng tiến trình bên dưới, tắt hoặc gỡ phần mềm chiếm CPU' }
+        elseif ($cpuAvg -ge 50) { Add-F 'warn' 'CPU' ('Trung bình {0:N0}%, cao nhất {1:N0}%' -f $cpuAvg, $cpuMax) 'Có phần mềm chạy nền tốn CPU - xem bảng tiến trình' }
+        else { Add-F 'ok' 'CPU' ('Trung bình {0:N0}%, cao nhất {1:N0}%' -f $cpuAvg, $cpuMax) '' }
+    }
+    if ($null -ne $dpcAvg) {
+        $t = 'Trung bình {0:N1}%, cao nhất {1:N1}% thời gian CPU dành cho xử lý ngắt phần cứng / driver' -f $dpcAvg, $dpcMax
+        if ($dpcAvg -ge 5 -or $dpcMax -ge 15) { Add-F 'bad' 'Độ trễ driver (DPC / ngắt)' $t 'Driver lỗi hoặc thiếu (thường là chipset, card mạng, âm thanh, đồ họa) gây giật, lag dù CPU thấp. Cài đủ driver chipset + card mạng + đồ họa từ trang hãng' }
+        elseif ($dpcAvg -ge 2 -or $dpcMax -ge 8) { Add-F 'warn' 'Độ trễ driver (DPC / ngắt)' $t 'Hơi cao: kiểm tra driver chipset, card mạng, âm thanh' }
+        else { Add-F 'ok' 'Độ trễ driver (DPC / ngắt)' $t '' }
+    }
+    if ($null -ne $perfAvg) {
+        $base = [double]$cpuInfo[0].MaxClockSpeed
+        $t = 'CPU chạy trung bình {0:N0}% xung gốc ({1:N2} GHz)' -f $perfAvg, ($base / 1000 * $perfAvg / 100)
+        if ($perfAvg -lt 50) { Add-F 'bad' 'Xung CPU' $t 'CPU bị hạ xung: chế độ nguồn tiết kiệm, quá nhiệt, hoặc thiếu driver chipset. Bật chế độ Hiệu suất cao, vệ sinh tản nhiệt' }
+        elseif ($perfAvg -lt 80) { Add-F 'warn' 'Xung CPU' $t 'CPU chưa chạy hết xung - thử chế độ nguồn Hiệu suất cao' }
+        else { Add-F 'ok' 'Xung CPU' $t '' }
+    }
+    $maxClk = ($cpuInfo | Measure-Object -Property MaxClockSpeed -Maximum).Maximum
+    if ($maxClk -and $maxClk -le 2800 -and $cores -ge 16) {
+        Add-F 'warn' 'Loại CPU' ('{0} - nhiều nhân nhưng xung mỗi nhân thấp ({1:N1} GHz)' -f ($cpuInfo[0].Name.Trim()), ($maxClk / 1000)) 'CPU máy chủ (Xeon...) mạnh khi chạy nhiều việc cùng lúc, nhưng thao tác thường ngày (mở app, Windows, trình duyệt) dựa vào tốc độ 1 nhân nên có cảm giác chậm hơn CPU desktop. Đây là đặc điểm phần cứng, không phải lỗi'
+    }
+    if ($worstDisk) {
+        $t = 'Ổ chậm nhất: {0} - độ trễ trung bình {1} ms' -f $worstDisk.Name, $worstDisk.Ms
+        if ($null -ne $idleAvg) { $t += (' | ổ rảnh {0:N0}% thời gian' -f $idleAvg) }
+        if ($worstDisk.Ms -ge 50) { Add-F 'bad' 'Ổ cứng' $t 'Ổ phản hồi rất chậm: ổ sắp hỏng, ổ HDD quá tải, hoặc SSD quá nóng. Xem sức khỏe ổ ở trang Kiểm tra máy' }
+        elseif ($worstDisk.Ms -ge 20) { Add-F 'warn' 'Ổ cứng' $t 'Ổ hơi chậm - kiểm tra phần mềm đọc/ghi liên tục (bảng tiến trình), dung lượng trống' }
+        else { Add-F 'ok' 'Ổ cứng' $t '' }
+    }
+    if ($null -ne $availMin) {
+        $pct = $availMin / $totalMB * 100
+        $t = 'RAM trống thấp nhất {0:N0} MB ({1:N0}%) | phân trang {2:N0} trang/giây | đã cam kết {3:N0}%' -f $availMin, $pct, $pagesAvg, $commitMax
+        if ($pct -lt 10 -or $commitMax -ge 90) { Add-F 'bad' 'RAM' $t 'Thiếu RAM: máy phải dùng ổ cứng thay RAM nên rất chậm. Tắt bớt phần mềm / tab trình duyệt hoặc nâng RAM' }
+        elseif ($pct -lt 20 -or $pagesAvg -ge 1000) { Add-F 'warn' 'RAM' $t 'RAM gần đầy hoặc phân trang nhiều - tắt bớt phần mềm chạy nền' }
+        else { Add-F 'ok' 'RAM' $t '' }
+    }
+
+    # ---------- 3. Cấu hình hệ thống ----------
+    $schemeOut = (& powercfg.exe /getactivescheme 2>&1 | Out-String)
+    $g = [regex]::Match($schemeOut, '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}').Value
+    $plans = @{ '381b4222-f694-41f0-9685-ff5bb260df2e' = 'Cân bằng (Balanced)'; '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c' = 'Hiệu suất cao (High performance)'; 'a1841308-3541-4fab-bc81-f71556f20b4a' = 'Tiết kiệm điện (Power saver)'; 'e9a42b02-d5df-448d-aa00-03f14749eb61' = 'Hiệu suất tối đa (Ultimate)' }
+    $pn = $plans[$g.ToLower()]; if (-not $pn) { $pn = ([regex]::Match($schemeOut, '\(([^)]+)\)').Groups[1].Value) }
+    $isLaptop = @(Get-CimInstance Win32_Battery -ErrorAction SilentlyContinue).Count -gt 0
+    if ($g -ieq 'a1841308-3541-4fab-bc81-f71556f20b4a') { Add-F 'bad' 'Chế độ nguồn' ('Đang dùng: ' + $pn) 'Chế độ tiết kiệm điện làm CPU chạy chậm. Bấm "Bật Hiệu suất cao" bên dưới' }
+    elseif ($g -ieq '381b4222-f694-41f0-9685-ff5bb260df2e' -and -not $isLaptop) { Add-F 'warn' 'Chế độ nguồn' ('Đang dùng: ' + $pn + ' (máy bàn)') 'Máy bàn nên dùng Hiệu suất cao để CPU không hạ xung, phản hồi nhanh hơn. Bấm "Bật Hiệu suất cao" bên dưới' }
+    else { Add-F 'ok' 'Chế độ nguồn' ('Đang dùng: ' + $pn) '' }
+
+    try {
+        $dg = Get-CimInstance -Namespace root\Microsoft\Windows\DeviceGuard -ClassName Win32_DeviceGuard -ErrorAction Stop
+        if (@($dg.SecurityServicesRunning) -contains 2) { Add-F 'warn' 'Core isolation (Memory integrity)' 'Đang bật' 'Tính năng bảo mật này có thể làm chậm 5-25% trên CPU đời cũ (trước Intel thế hệ 8 / AMD Ryzen 2000). Tắt trong Windows Security > Device security > Core isolation nếu máy chậm (giảm bảo mật)' }
+        elseif ([int]$dg.VirtualizationBasedSecurityStatus -eq 2) { Add-F 'ok' 'Ảo hóa (VBS)' 'VBS đang chạy (thường do Docker / WSL / Hyper-V), Memory integrity tắt' '' }
+    } catch {}
+
+    $bad = @(Get-CimInstance Win32_PnPEntity -Filter 'ConfigManagerErrorCode <> 0' -ErrorAction SilentlyContinue | Where-Object { $_.ConfigManagerErrorCode -ne 45 })
+    if ($bad.Count -gt 0) { Add-F $(if ($bad.Count -ge 5) { 'bad' } else { 'warn' }) 'Driver' ('{0} thiết bị lỗi / thiếu driver' -f $bad.Count) 'Thiếu driver chipset làm CPU, PCIe, ổ cứng không quản lý điện năng đúng, dễ gây giật lag. Vào trang Driver > "Cập nhật tất cả driver thiếu" hoặc "Cài từ thư mục driver"' }
+    else { Add-F 'ok' 'Driver' 'Đủ driver cho mọi thiết bị' '' }
+    $gpu = @(Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name })
+    if (($gpu -join ' ') -match 'Microsoft Basic Display') { Add-F 'bad' 'Card đồ họa' 'Đang dùng driver tạm "Microsoft Basic Display Adapter"' 'Chưa có driver đồ họa: màn hình giật, cửa sổ kéo lag. Cài driver card đồ họa từ trang NVIDIA / AMD / Intel' }
+
+    try {
+        $since = (Get-Date).AddDays(-7)
+        $ev = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; StartTime = $since; Id = 7, 11, 51, 129, 153, 4101, 41 } -ErrorAction SilentlyContinue)
+        $whea = @(Get-WinEvent -FilterHashtable @{ LogName = 'System'; StartTime = $since; ProviderName = 'Microsoft-Windows-WHEA-Logger' } -ErrorAction SilentlyContinue)
+        $diskEv = @($ev | Where-Object { $_.Id -in 7, 11, 51, 129, 153 })
+        $tdr = @($ev | Where-Object { $_.Id -eq 4101 })
+        $kp = @($ev | Where-Object { $_.Id -eq 41 -and $_.ProviderName -like '*Kernel-Power*' })
+        if ($diskEv.Count -gt 0) { Add-F 'bad' 'Nhật ký: lỗi ổ cứng' ('{0} lỗi ổ cứng / bộ điều khiển trong 7 ngày (ví dụ: {1})' -f $diskEv.Count, $diskEv[0].ProviderName) 'Ổ cứng hoặc cáp / khe M.2 có vấn đề, gây đứng máy vài giây. Sao lưu dữ liệu, kiểm tra cáp, cập nhật driver lưu trữ' }
+        if ($tdr.Count -gt 0) { Add-F 'bad' 'Nhật ký: driver đồ họa' ('Driver đồ họa bị treo và khởi động lại {0} lần trong 7 ngày' -f $tdr.Count) 'Cài lại driver card đồ họa bản mới nhất, kiểm tra nhiệt độ card' }
+        if ($whea.Count -gt 0) { Add-F 'bad' 'Nhật ký: lỗi phần cứng (WHEA)' ('{0} lỗi phần cứng được ghi nhận trong 7 ngày' -f $whea.Count) 'Lỗi CPU / RAM / PCIe: kiểm tra RAM, tắt ép xung, cập nhật BIOS và driver chipset' }
+        if ($kp.Count -gt 0) { Add-F 'warn' 'Nhật ký: mất nguồn đột ngột' ('{0} lần tắt máy không đúng cách trong 7 ngày' -f $kp.Count) 'Có thể do nguồn điện, PSU yếu, hoặc treo máy phải bấm nút nguồn' }
+        if ($diskEv.Count + $tdr.Count + $whea.Count + $kp.Count -eq 0) { Add-F 'ok' 'Nhật ký hệ thống (7 ngày)' 'Không có lỗi ổ cứng, đồ họa, phần cứng hay mất nguồn' '' }
+    } catch {}
+
+    $up = (Get-Date) - $os.LastBootUpTime
+    if ($up.TotalDays -ge 7) { Add-F 'warn' 'Thời gian chạy liên tục' ('{0:N0} ngày chưa khởi động lại' -f $up.TotalDays) 'Khởi động lại máy để giải phóng bộ nhớ, áp dụng bản cập nhật' }
+    $cv = Get-Volume -DriveLetter C -ErrorAction SilentlyContinue
+    if ($cv -and $cv.Size -gt 0) {
+        $fp = $cv.SizeRemaining / $cv.Size * 100
+        if ($fp -lt 10) { Add-F 'bad' 'Ổ C:' ('Chỉ còn trống {0:N0}%' -f $fp) 'Ổ C gần đầy làm Windows rất chậm: dọn rác (Disk Cleanup), chuyển dữ liệu sang ổ khác' }
+        elseif ($fp -lt 15) { Add-F 'warn' 'Ổ C:' ('Còn trống {0:N0}%' -f $fp) 'Nên giữ ổ C trống ít nhất 15%' }
+    }
+    $st = @(Get-CimInstance Win32_StartupCommand -ErrorAction SilentlyContinue)
+    if ($st.Count -ge 15) { Add-F 'warn' 'Khởi động cùng Windows' ('{0} chương trình tự chạy khi bật máy' -f $st.Count) 'Tắt bớt trong Cài đặt > Ứng dụng > Khởi động (nút bên dưới)' }
+    try {
+        foreach ($d in @(Get-PhysicalDisk)) {
+            $rc = $d | Get-StorageReliabilityCounter -ErrorAction Stop
+            if ($rc.Temperature -ge 70) { Add-F 'warn' 'Nhiệt độ ổ cứng' ('{0}: {1}°C' -f $d.FriendlyName, $rc.Temperature) 'SSD quá nóng sẽ tự giảm tốc độ: thêm tản nhiệt cho ổ M.2, kiểm tra luồng gió thùng máy' }
+        }
+    } catch {}
+
+    # ---------- 4. Tiến trình tốn tài nguyên ----------
+    $notes = @{ 'vmmem' = 'Máy ảo WSL / Docker'; 'vmmemWSL' = 'Máy ảo WSL / Docker'; 'MsMpEng' = 'Windows Defender đang quét'; 'SearchIndexer' = 'Windows Search lập chỉ mục';
+        'TiWorker' = 'Windows Update đang cài'; 'TrustedInstaller' = 'Windows Update đang cài'; 'chrome' = 'Chrome - mỗi tab là 1 tiến trình'; 'msedge' = 'Edge - mỗi tab là 1 tiến trình';
+        'System' = 'Nhân Windows - cao bất thường thường do driver'; 'dwm' = 'Hiển thị cửa sổ - cao bất thường do driver đồ họa'; 'Docker Desktop' = 'Docker Desktop';
+        'com.docker.backend' = 'Docker Desktop'; 'svchost' = 'Dịch vụ Windows'; 'explorer' = 'Windows Explorer'; 'Memory Compression' = 'Windows nén RAM do thiếu RAM' }
+    $samplesN = 8
+    $top = foreach ($k in $procAcc.Keys) { [pscustomobject]@{ Name = $k; Cpu = [Math]::Round($procAcc[$k] / $samplesN, 1); MemMB = [Math]::Round($procMem[$k] / 1MB); Note = [string]$notes[$k] } }
+    $topCpu = @($top | Sort-Object Cpu -Descending | Select-Object -First 8)
+    $topMem = @($top | Sort-Object MemMB -Descending | Select-Object -First 8)
+    $topList = @(($topCpu + $topMem) | Sort-Object Name -Unique | Sort-Object @{ Expression = { $_.Cpu } } -Descending)
+    $vm = $top | Where-Object { $_.Name -like 'vmmem*' } | Select-Object -First 1
+    if ($vm -and $vm.MemMB -ge 2048) { Add-F 'warn' 'Docker / WSL' ('Máy ảo đang giữ {0:N0} MB RAM' -f $vm.MemMB) 'Docker / WSL chiếm nhiều RAM và CPU nền. Tắt Docker Desktop khi không dùng, hoặc giới hạn RAM trong file .wslconfig' }
+
+    $order = @{ bad = 0; warn = 1; ok = 2 }
+    return [pscustomobject]@{ Summary = [pscustomobject]$S; Findings = @($F | Sort-Object @{ Expression = { $order[$_.Level] } }); Top = $topList; PlanGuid = $g }
+}
+
+$pgDiag = New-Page 'diag' 'Chẩn đoán máy chậm' 0xEC4A 'Đo máy liên tục ~15 giây để tìm nguyên nhân chậm, giật, lag - kể cả khi Task Manager trông bình thường'
+
+# 4 ô số đo
+$script:DiagTile = @{}
+$dx = 20
+foreach ($td in @(@('Cpu', 'CPU trung bình'), @('Dpc', 'Độ trễ driver (DPC/ngắt)'), @('Disk', 'Độ trễ ổ cứng'), @('Ram', 'RAM trống thấp nhất'))) {
+    $dgc = New-Card $pgDiag $dx 76 239 70
+    [void](New-Label $dgc $td[1] 14 8 211 18 -Muted -Font $FontSmall)
+    $dgv = New-Label $dgc '—' 14 28 211 32 -Font (New-Object System.Drawing.Font('Segoe UI', 15, [System.Drawing.FontStyle]::Bold))
+    $script:DiagTile[$td[0]] = $dgv
+    $dx += 251
+}
+
+$cardDiag = New-Card $pgDiag 20 158 992 288 'Kết quả chẩn đoán'
+$lvDiag = New-ListView $cardDiag 1 41 990 245 @('Mức độ:80', 'Hạng mục:170', 'Kết quả đo:330', 'Cách xử lý:385')
+$lvDiag.ShowItemToolTips = $true
+$lblDiagHint = New-Label $cardDiag 'Bấm "Bắt đầu chẩn đoán". Trong lúc đo, hãy dùng máy như bình thường (mở app hay bị lag) để bắt được nguyên nhân.' 200 6 640 28 -Muted -Font $FontSmall
+
+$cardTop = New-Card $pgDiag 20 456 600 160 'Tiến trình tốn tài nguyên nhất (trung bình khi đo)'
+$lvTop = New-ListView $cardTop 1 41 598 117 @('Tiến trình:170', 'CPU %:60', 'RAM:80', 'Ghi chú:270')
+
+function Set-DiagTile([string]$k, [string]$text, [string]$lv) {
+    $l = $script:DiagTile[$k]; $l.Text = $text
+    $l.ForeColor = $UI.Text
+    if ($lv -eq 'bad') { $l.ForeColor = $UI.Red } elseif ($lv -eq 'warn') { $l.ForeColor = $UI.Amber } elseif ($lv -eq 'ok') { $l.ForeColor = $UI.Green }
+}
+
+function Start-Diag {
+    $lvDiag.Items.Clear(); $lvTop.Items.Clear()
+    foreach ($k in $script:DiagTile.Keys) { Set-DiagTile $k 'đang đo...' '' }
+    $lblDiagHint.Text = 'Đang đo khoảng 15 giây... hãy dùng máy như bình thường.'
+    Start-Bg -Script $DiagScan -Title 'chẩn đoán máy chậm (khoảng 15-20 giây)' -OnDone {
+        param($r)
+        $o = @($r)[0]; if (-not $o) { return }
+        $s = $o.Summary
+        $script:DiagPlanGuid = $o.PlanGuid
+        if ($null -ne $s.Cpu) { $lv = 'ok'; if ($s.Cpu -ge 80) { $lv = 'bad' } elseif ($s.Cpu -ge 50) { $lv = 'warn' }; Set-DiagTile 'Cpu' ('{0:N0}%' -f $s.Cpu) $lv }
+        if ($null -ne $s.Dpc) { $lv = 'ok'; if ($s.Dpc -ge 5) { $lv = 'bad' } elseif ($s.Dpc -ge 2) { $lv = 'warn' }; Set-DiagTile 'Dpc' ('{0:N1}%' -f $s.Dpc) $lv }
+        if ($null -ne $s.DiskMs) { $lv = 'ok'; if ($s.DiskMs -ge 50) { $lv = 'bad' } elseif ($s.DiskMs -ge 20) { $lv = 'warn' }; Set-DiagTile 'Disk' ('{0} ms' -f $s.DiskMs) $lv }
+        if ($null -ne $s.AvailMB) { $pct = $s.AvailMB / $s.TotalMB * 100; $lv = 'ok'; if ($pct -lt 10) { $lv = 'bad' } elseif ($pct -lt 20) { $lv = 'warn' }; Set-DiagTile 'Ram' ('{0:N1} GB' -f ($s.AvailMB / 1024)) $lv }
+        $names = @{ bad = 'VẤN ĐỀ'; warn = 'CHÚ Ý'; ok = 'TỐT' }
+        $nb = 0; $nw = 0
+        $lvDiag.BeginUpdate()
+        foreach ($f in $o.Findings) {
+            $it = Add-LVRow $lvDiag @($names[$f.Level], $f.Area, $f.Result, $f.Fix)
+            $it.ToolTipText = ('{0}: {1}{2}{3}' -f $f.Area, $f.Result, "`r`n", $f.Fix)
+            if ($f.Level -eq 'bad') { $it.ForeColor = $UI.Red; $nb++ } elseif ($f.Level -eq 'warn') { $it.ForeColor = $UI.Amber; $nw++ } else { $it.ForeColor = $UI.Green }
+        }
+        $lvDiag.EndUpdate()
+        $lvTop.BeginUpdate()
+        foreach ($p in $o.Top) { [void](Add-LVRow $lvTop @($p.Name, ('{0:N1}' -f $p.Cpu), ('{0:N0} MB' -f $p.MemMB), $p.Note)) }
+        $lvTop.EndUpdate()
+        $lblDiagHint.Text = 'Rê chuột lên 1 dòng để đọc đầy đủ cách xử lý. Mục đỏ nên xử lý trước.'
+        if ($nb + $nw -eq 0) { Write-Log 'Chẩn đoán xong: không thấy nguyên nhân gây chậm rõ ràng.' 'OK' }
+        else { Write-Log ('Chẩn đoán xong: {0} vấn đề (đỏ), {1} mục cần chú ý (cam). Xem bảng Kết quả chẩn đoán.' -f $nb, $nw) 'WARN' }
+    }
+}
+
+New-HeaderButtons $pgDiag @(
+    @('Bắt đầu chẩn đoán', 170, { Start-Diag }, 'primary')
+)
+
+$cardFix = New-Card $pgDiag 632 456 380 160 'Sửa nhanh'
+$HighPerf = '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c'
+[void](New-Button $cardFix 'Bật chế độ Hiệu suất cao' 14 48 170 32 {
+    $cur = [regex]::Match((& powercfg.exe /getactivescheme 2>&1 | Out-String), '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}').Value
+    if ($cur -ieq $HighPerf) { Show-Info 'Máy đang dùng chế độ Hiệu suất cao rồi.'; return }
+    Set-Content -Path (Join-Path $BackupDir 'powerplan_truoc.txt') -Value $cur -Encoding ASCII
+    $o = & powercfg.exe /setactive $HighPerf 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        # Một số máy ẩn sẵn chế độ Hiệu suất cao: tạo lại từ mẫu của Windows
+        $dup = (& powercfg.exe -duplicatescheme $HighPerf 2>&1 | Out-String)
+        $ng = [regex]::Match($dup, '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}').Value
+        if ($ng) { & powercfg.exe /setactive $ng 2>&1 | Out-Null }
+    }
+    Write-Log ('Đã bật chế độ nguồn Hiệu suất cao (chế độ cũ đã lưu để hoàn tác: {0}).' -f $cur) 'OK'
+})
+[void](New-Button $cardFix 'Hoàn tác chế độ nguồn' 194 48 170 32 {
+    $f = Join-Path $BackupDir 'powerplan_truoc.txt'
+    if (-not (Test-Path $f)) { Show-Info 'Chưa có chế độ nguồn nào được lưu để hoàn tác.'; return }
+    $g = (Get-Content $f -Raw).Trim()
+    & powercfg.exe /setactive $g 2>&1 | Out-Null
+    Write-Log ('Đã trả lại chế độ nguồn cũ: ' + $g) 'OK'
+})
+[void](New-Button $cardFix 'Ứng dụng khởi động' 14 86 170 32 { Start-Process 'ms-settings:startupapps' })
+[void](New-Button $cardFix 'Core isolation' 194 86 170 32 { Start-Process 'windowsdefender://coreisolation' })
+[void](New-Button $cardFix 'Task Manager' 14 124 170 28 { Start-Process taskmgr.exe })
+[void](New-Button $cardFix 'Resource Monitor' 194 124 170 28 { Start-Process resmon.exe })
+
+
+# ============================================================
 #  TRANG 2: TEST THIẾT BỊ
 # ============================================================
 $pgTest = New-Page 'test' 'Test thiết bị' 0xE765 'Test xong chọn kết quả và ghi chú - bấm "Sao chép kết quả" để gửi qua Zalo / tin nhắn'
@@ -1638,12 +1894,24 @@ $HwScript = {
         28 = 'CHƯA CÓ DRIVER (code 28)'; 31 = 'Driver không tải được (code 31)'; 37 = 'Driver lỗi (code 37)'; 39 = 'Driver hỏng / thiếu (code 39)';
         43 = 'Thiết bị báo lỗi (code 43)'; 52 = 'Driver chưa được ký (code 52)' }
     $bad = @(Get-CimInstance Win32_PnPEntity -Filter 'ConfigManagerErrorCode <> 0' -ErrorAction SilentlyContinue | Where-Object { $_.ConfigManagerErrorCode -ne 45 })
+    # Gộp các thiết bị lỗi giống nhau (cùng tên + cùng mã phần cứng) thành 1 dòng
+    $grp = [ordered]@{}
     foreach ($d in $bad) {
         $c = [int]$d.ConfigManagerErrorCode
         $st = "Lỗi (code $c)"; if ($codes.ContainsKey($c)) { $st = $codes[$c] }
-        $nm = $d.Name; if (-not $nm) { $nm = '(Thiết bị không xác định) ' + $d.DeviceID }
-        [void]$out.Add([pscustomobject]@{ Name = $nm; Class = [string]$d.PNPClass; Maker = [string]$d.Manufacturer; Ver = ''; Date = ''; Status = $st; Bad = $true })
+        $nm = $d.Name; if (-not $nm) { $nm = 'Thiết bị không xác định' }
+        $hw = ''
+        $ids = @($d.HardwareID)
+        if ($ids.Count -gt 0 -and $ids[0]) {
+            $hw = [string]$ids[0]
+            $m = [regex]::Match($hw, '^(PCI\\VEN_[0-9A-Fa-f]{4}&DEV_[0-9A-Fa-f]{4}|USB\\VID_[0-9A-Fa-f]{4}&PID_[0-9A-Fa-f]{4}|ACPI\\[^\\]+|HID\\VID_[0-9A-Fa-f]{4}&PID_[0-9A-Fa-f]{4})')
+            if ($m.Success) { $hw = $m.Groups[1].Value }
+        } else { $hw = [string]$d.DeviceID }
+        $key = $nm + '|' + $hw + '|' + $c
+        if ($grp.Contains($key)) { $grp[$key].Count++ }
+        else { $grp[$key] = [pscustomobject]@{ Name = $nm; Class = [string]$d.PNPClass; Maker = [string]$d.Manufacturer; Ver = ''; Date = ''; Status = $st; Bad = $true; Hw = $hw; Count = 1 } }
     }
+    foreach ($g in $grp.Values) { [void]$out.Add($g) }
     if (-not $problemsOnly) {
         $badIds = @($bad | ForEach-Object { $_.DeviceID })
         $skip = @('VOLUME', 'VOLUMESNAPSHOT', 'LEGACYDRIVER', 'SOFTWAREDEVICE', 'PRINTQUEUE')
@@ -1651,7 +1919,7 @@ $HwScript = {
         foreach ($x in ($drv | Sort-Object DeviceClass, DeviceName)) {
             if ($badIds -contains $x.DeviceID) { continue }
             $date = ''; if ($x.DriverDate) { $date = $x.DriverDate.ToString('dd/MM/yyyy') }
-            [void]$out.Add([pscustomobject]@{ Name = $x.DeviceName; Class = [string]$x.DeviceClass; Maker = [string]$x.Manufacturer; Ver = [string]$x.DriverVersion; Date = $date; Status = 'OK'; Bad = $false })
+            [void]$out.Add([pscustomobject]@{ Name = $x.DeviceName; Class = [string]$x.DeviceClass; Maker = [string]$x.Manufacturer; Ver = [string]$x.DriverVersion; Date = $date; Status = 'OK'; Bad = $false; Hw = ''; Count = 1 })
         }
     }
     return $out
@@ -2028,7 +2296,7 @@ $JunkExec = {
 # ============================================================
 #  TRANG 3: DRIVER WINDOWS
 # ============================================================
-$pgDrv = New-Page 'driver' 'Driver Windows' 0xE896 'Nhận diện phần cứng, tìm thiết bị thiếu driver, cập nhật driver qua Windows Update'
+$pgDrv = New-Page 'driver' 'Driver Windows' 0xE896 'Thiết bị thiếu driver, cập nhật driver, cài driver từ thư mục'
 $script:HwBadOnly = $false
 
 function New-StatTile($parent, $x, $y, $w, [string]$title) {
@@ -2038,34 +2306,64 @@ function New-StatTile($parent, $x, $y, $w, [string]$title) {
     return $v
 }
 $stHw  = New-StatTile $pgDrv 20 76 322 'Thiết bị nhận diện'
-$stBad = New-StatTile $pgDrv 355 76 322 'Lỗi / thiếu driver'
+$stBad = New-StatTile $pgDrv 355 76 322 'Thiết bị lỗi / thiếu driver'
 $stWu  = New-StatTile $pgDrv 690 76 322 'Driver mới trên Windows Update'
 
 $cardHw = New-Card $pgDrv 20 154 992 250 'Phần cứng và driver đang dùng'
-$lvHw = New-ListView $cardHw 1 41 990 207 @('Thiết bị:330', 'Loại:100', 'Hãng driver:160', 'Phiên bản:130', 'Ngày:85', 'Trạng thái:170')
+$lvHw = New-ListView $cardHw 1 41 990 207 @('Thiết bị:270', 'Loại:80', 'Hãng driver:130', 'Phiên bản:110', 'Ngày:75', 'Trạng thái:150', 'Mã phần cứng:160')
+$lvHw.ShowItemToolTips = $true
+$lvHw.MultiSelect = $false
 $fillHw = {
     param($r)
     $lvHw.BeginUpdate(); $lvHw.Items.Clear()
     $nBad = 0; $n = 0
     foreach ($d in $r) {
-        $n++
-        $it = Add-LVRow $lvHw @($d.Name, $d.Class, $d.Maker, $d.Ver, $d.Date, $d.Status)
-        if ($d.Bad) { $it.ForeColor = $UI.Red; $nBad++ }
+        $n += [int]$d.Count
+        $nm = $d.Name; if ($d.Count -gt 1) { $nm = '{0} (×{1})' -f $d.Name, $d.Count }
+        $it = Add-LVRow $lvHw @($nm, $d.Class, $d.Maker, $d.Ver, $d.Date, $d.Status, $d.Hw) $d.Hw
+        if ($d.Bad) {
+            $it.ForeColor = $UI.Red; $nBad += [int]$d.Count
+            $it.ToolTipText = ('{0}{1}Mã phần cứng: {2}{1}Chọn dòng rồi bấm "Tìm driver trên mạng".' -f $nm, "`r`n", $d.Hw)
+        }
     }
     $lvHw.EndUpdate()
     if (-not $script:HwBadOnly) { $stHw.Text = [string]$n }
     $stBad.Text = [string]$nBad
     $stBad.ForeColor = $UI.Green; if ($nBad -gt 0) { $stBad.ForeColor = $UI.Red }
-    if ($nBad -gt 0) { Write-Log ('Có {0} thiết bị lỗi / thiếu driver (dòng màu đỏ). Bấm "Tìm driver mới" để thử tải từ Windows Update.' -f $nBad) 'WARN' }
+    if ($nBad -gt 0) { Write-Log ('Có {0} thiết bị lỗi / thiếu driver (dòng màu đỏ, thiết bị giống nhau đã gộp). Bấm "Cập nhật tất cả driver thiếu".' -f $nBad) 'WARN' }
     else { Write-Log 'Không có thiết bị nào lỗi hoặc thiếu driver.' 'OK' }
 }
 function Start-HwScan { Start-Bg -Script $HwScript -ArgList @([bool]$script:HwBadOnly) -Title 'đọc danh sách phần cứng' -OnDone $fillHw }
 
+[void](New-Button $cardHw 'Device Manager' 712 6 110 28 { Start-Process devmgmt.msc })
+[void](New-Button $cardHw 'Tìm driver trên mạng' 828 6 150 28 {
+    $it = $null
+    if ($lvHw.SelectedItems.Count -gt 0) { $it = $lvHw.SelectedItems[0] }
+    else { foreach ($x in $lvHw.Items) { if ($x.Tag) { $it = $x; break } } }
+    if (-not $it -or -not $it.Tag) { Show-Info 'Hãy chọn 1 thiết bị lỗi (dòng màu đỏ) trong danh sách.'; return }
+    $q = [System.Uri]::EscapeDataString(([string]$it.Tag) + ' driver')
+    Start-Process ('https://www.google.com/search?q=' + $q)
+    Write-Log ('Đã mở trình duyệt tìm driver cho mã phần cứng: ' + $it.Tag) 'OK'
+})
+
 New-HeaderButtons $pgDrv @(
-    @('Chỉ thiết bị lỗi', 140, {
-        $script:HwBadOnly = -not $script:HwBadOnly
-        if ($script:HwBadOnly) { $this.Text = 'Hiện tất cả' } else { $this.Text = 'Chỉ thiết bị lỗi' }
-        Start-HwScan
+    @('Cài từ thư mục driver...', 170, {
+        $fb = New-Object System.Windows.Forms.FolderBrowserDialog
+        $fb.Description = 'Chọn thư mục driver đã giải nén (gói tải từ trang hãng, Intel Chipset, hoặc bản sao lưu driver). Tool cài cho tất cả thiết bị khớp.'
+        if ($fb.ShowDialog() -ne 'OK') { return }
+        $p = $fb.SelectedPath
+        if (-not @(Get-ChildItem -Path $p -Filter '*.inf' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1).Count) { Show-Info 'Thư mục này không có file driver (.inf). Nếu driver ở dạng .exe hoặc .zip, hãy giải nén trước, hoặc chạy file .exe của hãng.'; return }
+        if (-not (Confirm-Action ("Cài tất cả driver (.inf) trong:`r`n{0}`r`n(kể cả thư mục con) cho mọi thiết bị khớp?`r`n`r`nChỉ dùng driver tải từ trang chính hãng." -f $p))) { return }
+        Start-Bg -Script { param($p) $o = & pnputil.exe /add-driver (Join-Path $p '*.inf') /subdirs /install 2>&1; $code = $LASTEXITCODE; (@($o) | Select-Object -Last 8 | Out-String) + "`nEXIT=$code" } -ArgList @($p) -Title 'cài driver từ thư mục cho tất cả thiết bị khớp' -OnDone {
+            param($r)
+            $txt = [string]@($r)[0]
+            Write-CmdOutput ($txt -replace 'EXIT=\d+', '')
+            if ($txt -match 'EXIT=3010') { Write-Log 'Đã cài driver. CẦN KHỞI ĐỘNG LẠI MÁY để hoàn tất.' 'WARN' } else { Write-Log 'Đã cài xong driver từ thư mục, đang quét lại phần cứng...' 'OK' }
+            Start-HwScan
+        }
+    }),
+    @('Quét lại phần cứng', 140, {
+        Start-Bg -Script { & pnputil.exe /scan-devices 2>&1 | Out-String } -Title 'quét lại phần cứng' -OnDone { param($r) Write-CmdOutput $r; Start-HwScan }
     }),
     @('Sao lưu driver', 120, {
         $fb = New-Object System.Windows.Forms.FolderBrowserDialog
@@ -2078,37 +2376,65 @@ New-HeaderButtons $pgDrv @(
             param($r) Write-CmdOutput $r; Write-Log ('Đã sao lưu driver vào: ' + $script:DrvDest) 'OK'; Start-Process explorer.exe $script:DrvDest
         }
     }),
-    @('Device Manager', 120, { Start-Process devmgmt.msc }),
-    @('Quét lại phần cứng', 140, {
-        Start-Bg -Script { & pnputil.exe /scan-devices 2>&1 | Out-String } -Title 'quét lại phần cứng' -OnDone { param($r) Write-CmdOutput $r; Start-HwScan }
+    @('Chỉ thiết bị lỗi', 130, {
+        $script:HwBadOnly = -not $script:HwBadOnly
+        if ($script:HwBadOnly) { $this.Text = 'Hiện tất cả' } else { $this.Text = 'Chỉ thiết bị lỗi' }
+        Start-HwScan
     })
 )
 
 $cardWu = New-Card $pgDrv 20 416 992 200 'Cập nhật driver qua Windows Update'
-$lblWuHint = New-Label $cardWu '(giống Cài đặt › Windows Update › Bản cập nhật tùy chọn)' 260 6 330 28 -Muted -Font $FontSmall
 $lvWu = New-ListView $cardWu 1 41 990 157 @('Bản cập nhật driver:500', 'Loại:110', 'Model:180', 'Dung lượng:80', 'Trạng thái:100') -Check
-[void](New-Button $cardWu 'Mở Settings' 596 6 100 28 { Start-Process 'ms-settings:windowsupdate-optionalupdates' })
-[void](New-Button $cardWu 'Tìm driver mới' 702 6 120 28 {
-    $lvWu.Items.Clear()
-    Start-Bg -Script $WUSearch -Title 'tìm driver trên Windows Update (có thể mất 1-3 phút)' -OnDone {
-        param($r)
-        $lvWu.BeginUpdate()
-        foreach ($u in $r) { $it = Add-LVRow $lvWu @($u.Title, $u.Class, $u.Model, $u.Size, 'Chờ cài') $u.Id; $it.Checked = $true }
-        $lvWu.EndUpdate()
-        $stWu.Text = [string]$lvWu.Items.Count
-        if ($lvWu.Items.Count -eq 0) { Write-Log 'Windows Update: không có driver mới cho máy này.' 'OK' }
-        else { Write-Log ('Windows Update: tìm thấy {0} driver mới. Bỏ chọn mục không muốn rồi bấm "Cài driver đã chọn".' -f $lvWu.Items.Count) 'OK' }
-    }
-})
-[void](New-Button $cardWu 'Cài driver đã chọn' 828 6 150 28 {
-    $ids = @($lvWu.CheckedItems | ForEach-Object { [string]$_.Tag })
-    if ($ids.Count -eq 0) { Show-Info 'Chưa chọn driver nào (bấm "Tìm driver mới" trước).'; return }
-    if (-not (Confirm-Action ('Tải và cài {0} driver đã chọn? Không tắt máy trong lúc cài.' -f $ids.Count))) { return }
-    foreach ($it in $lvWu.CheckedItems) { $it.SubItems[4].Text = 'Đang cài...' }
-    Start-Bg -Script $WUInstall -ArgList @(, [string[]]$ids) -Title 'tải và cài driver' -OnDone {
+
+function Fill-WuList($r) {
+    $lvWu.BeginUpdate(); $lvWu.Items.Clear()
+    foreach ($u in $r) { $it = Add-LVRow $lvWu @($u.Title, $u.Class, $u.Model, $u.Size, 'Chờ cài') $u.Id; $it.Checked = $true }
+    $lvWu.EndUpdate()
+    $stWu.Text = [string]$lvWu.Items.Count
+}
+function Install-WuIds([string[]]$ids) {
+    foreach ($it in $lvWu.Items) { if ($ids -contains [string]$it.Tag) { $it.SubItems[4].Text = 'Đang cài...' } }
+    Start-Bg -Script $WUInstall -ArgList @(, [string[]]$ids) -Title ('tải và cài {0} driver' -f $ids.Count) -OnDone {
         param($r)
         foreach ($l in $r) { $lv = 'OK'; if ($l -match 'THẤT BẠI|lỗi|KHỞI ĐỘNG LẠI') { $lv = 'WARN' }; Write-Log $l $lv }
         foreach ($it in $lvWu.Items) { if ($it.SubItems[4].Text -eq 'Đang cài...') { $it.SubItems[4].Text = 'Đã xử lý' } }
+        Start-HwScan
+    }
+}
+
+[void](New-Button $cardWu 'Mở Settings' 434 6 96 28 { Start-Process 'ms-settings:windowsupdate-optionalupdates' })
+[void](New-Button $cardWu 'Tìm driver mới' 536 6 110 28 {
+    $lvWu.Items.Clear()
+    Start-Bg -Script $WUSearch -Title 'tìm driver trên Windows Update (có thể mất 1-3 phút)' -OnDone {
+        param($r)
+        Fill-WuList $r
+        if ($lvWu.Items.Count -eq 0) { Write-Log 'Windows Update: không có driver mới cho máy này.' 'OK' }
+        else { Write-Log ('Windows Update: tìm thấy {0} driver mới (đã chọn sẵn tất cả).' -f $lvWu.Items.Count) 'OK' }
+    }
+})
+[void](New-Button $cardWu 'Cài đã chọn' 652 6 120 28 {
+    $ids = @($lvWu.CheckedItems | ForEach-Object { [string]$_.Tag })
+    if ($ids.Count -eq 0) { Show-Info 'Chưa chọn driver nào (bấm "Tìm driver mới" trước).'; return }
+    if (-not (Confirm-Action ('Tải và cài {0} driver đã chọn? Không tắt máy trong lúc cài.' -f $ids.Count))) { return }
+    Install-WuIds $ids
+})
+[void](New-Button $cardWu 'Cập nhật tất cả driver thiếu' 778 6 200 28 {
+    $lvWu.Items.Clear()
+    Start-Bg -Script $WUSearch -Title 'tìm tất cả driver trên Windows Update (có thể mất 1-3 phút)' -OnDone {
+        param($r)
+        Fill-WuList $r
+        if ($lvWu.Items.Count -eq 0) {
+            Write-Log 'Windows Update không có driver nào cho các thiết bị còn thiếu.' 'WARN'
+            Show-Info ('Windows Update không có driver cho các thiết bị còn thiếu.' + "`r`n`r`n" +
+                'Cách tiếp theo:' + "`r`n" +
+                '1. Chọn dòng màu đỏ, bấm "Tìm driver trên mạng" để biết thiết bị là gì.' + "`r`n" +
+                '2. Tải driver từ trang hãng (main, laptop, Intel Chipset...), giải nén,' + "`r`n" +
+                '   rồi bấm "Cài từ thư mục driver..." để cài cho tất cả thiết bị một lần.')
+            return
+        }
+        $ids = @($lvWu.Items | ForEach-Object { [string]$_.Tag })
+        if (-not (Confirm-Action ('Windows Update có {0} driver cho máy này. Tải và cài TẤT CẢ ngay? Không tắt máy trong lúc cài.' -f $ids.Count))) { return }
+        Install-WuIds $ids
     }
 } 'primary')
 
